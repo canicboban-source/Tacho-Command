@@ -32,6 +32,46 @@ test('failed zero-packet read retains last confirmed phase and diagnostic code',
  assert.match(html,/request_upload/);assert.match(html,/first_packet_timeout/);assert.match(html,/90\.0/);assert.doesNotMatch(html,/<progress/);
 });
 
+
+test('failed card read exposes terminal diagnostics and local export without debug URL', () => {
+  for (const [attemptCode, errorCode, stage, packets] of [
+    ['TC-DPAY57', 'transport_error', 'connecting', 0],
+    ['TC-7F2K9M', 'packet_idle_timeout', 'receiving', 435],
+  ]) {
+    const html = render(Ui, {
+      state: createFieldProvenProductState(),
+      controls: {
+        ...controls, phase: 'error', diagnosticsEnabled: false, cardAttemptCode: attemptCode,
+        cardDiagnostic: {
+          stage, lastConfirmedStage: stage, errorCode, elapsedMs: 60000,
+          packets, bytes: packets * 251, pendingResponses: 0, firstPacketTimeoutMs: 90000,
+          cardIdleTimeoutMs: 60000, connected: false, events: [],
+        },
+      },
+    });
+    assert.match(html, new RegExp(errorCode));
+    assert.match(html, new RegExp(attemptCode));
+    assert.match(html, /Razlog prekida/);
+    assert.match(html, /Detaljna dijagnostika/);
+    assert.match(html, /Preuzmi dijagnostiku/);
+  }
+});
+
+test('terminal error details stay hidden after a successful reconnect in normal mode', () => {
+  const html = render(Ui, {
+    state: createFieldProvenProductState(),
+    controls: {
+      ...controls, phase: 'connected', diagnosticsEnabled: false, cardAttemptCode: 'TC-7F2K9M',
+      cardDiagnostic: {
+        stage: 'connecting', lastConfirmedStage: 'none', errorCode: 'transport_error',
+        elapsedMs: 456, packets: 0, bytes: 0, pendingResponses: 0,
+        firstPacketTimeoutMs: 90000, connected: false,
+      },
+    },
+  });
+  assert.doesNotMatch(html, /TC-7F2K9M|transport_error|Detaljna dijagnostika/);
+});
+
 test('detailed diagnostics expose stalled progress and a local export action',()=>{
  const html=render(Ui,{state:createFieldProvenProductState(),controls:{...controls,phase:'card-reading',diagnosticsEnabled:true,cardDiagnostic:{stage:'receiving',lastConfirmedStage:'receiving',errorCode:null,elapsedMs:80000,packets:107,bytes:26000,pendingResponses:1,firstPacketTimeoutMs:90000,cardIdleTimeoutMs:60000,packetIdleMs:11000,ackRequested:108,ackWritten:108,events:[{ms:69000,event:'ack:write_complete',counter:108}]}}});
  assert.match(html,/Prenos čeka sledeći paket/);assert.match(html,/Preuzmi dijagnostiku/);assert.match(html,/ack:write_complete/);assert.match(html,/counter=108/);
