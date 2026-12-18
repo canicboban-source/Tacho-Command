@@ -34,6 +34,12 @@ test("admin overview exposes anonymous support-code diagnostics without identity
   assert.match(overview, /technicalRetentionDays:\s*60/);
 });
 
+test("admin lists recorded signal and phase for generic failures", () => {
+  assert.ok(dashboard.includes('["099", "037"].includes(attempt.diagnostic.code)'));
+  assert.ok(dashboard.includes('Signal: {attempt.errorCode ?? "nije zabeležen"}'));
+  assert.ok(dashboard.includes('Poslednja faza: {attempt.lastConfirmedStage ?? attempt.stage ?? attempt.phase'));
+});
+
 test("admin login uses env secrets and strict HttpOnly session cookie", () => {
   assert.match(session, /ADMIN_ACCESS_KEY/);
   assert.match(session, /ADMIN_SIGNING_SECRET/);
