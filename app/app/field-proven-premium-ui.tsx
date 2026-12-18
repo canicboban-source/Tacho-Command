@@ -102,6 +102,9 @@ export default function FieldProvenPremiumUi({
   const [selected, setSelected] = useState<string | null>(null);
   const t = copy[c.locale];
   const d = diagnosticCopy[c.locale];
+  // Preserve a useful failure report for ordinary users without requiring ?diagnostics=1.
+  const showTerminalCardDiagnostic = c.phase === "error" && Boolean(c.cardDiagnostic?.errorCode);
+  const showCardDiagnostic = Boolean(c.diagnosticsEnabled) || showTerminalCardDiagnostic;
   const first = firstReadCopy[c.locale];
   const showFirstConnection = c.phase === "idle" && !state.live && !state.liveSnapshotAvailable && !c.accepted && !c.savedAvailable && !state.historyDays.length;
   const unsavedTitle = {sr:'Kartica proverena · nije sačuvana',en:'Card verified · not saved',de:'Karte geprüft · nicht gespeichert',ru:'Карта проверена · не сохранена',bg:'Картата е проверена · не е запазена',ro:'Card verificat · nesalvat',hu:'Kártya ellenőrizve · nincs mentve'}[c.locale];
@@ -280,7 +283,7 @@ export default function FieldProvenPremiumUi({
                   </>
                 )}
                 {!c.diagnosticsEnabled && c.phase === "card-reading" && (c.cardDiagnostic?.packetIdleMs ?? 0) >= 10000 && <p role="status">{d.stalled}</p>}
-                {c.diagnosticsEnabled && c.cardDiagnostic && (
+                {showCardDiagnostic && c.cardDiagnostic && (
                   <div>
                     {c.cardDiagnostic.errorCode && <p role="alert">{d.stop}: <code>{c.cardDiagnostic.errorCode}</code></p>}
                     {!c.cardDiagnostic.errorCode && (c.cardDiagnostic.packetIdleMs ?? 0) >= 10000 && <p role="status">{d.stalled}</p>}
@@ -312,7 +315,7 @@ export default function FieldProvenPremiumUi({
                     </details>
                   </div>
                 )}
-                {c.diagnosticsEnabled && c.cardAttemptCode && (
+                {showCardDiagnostic && c.cardAttemptCode && (
                   <p>
                     {t.support}: {c.cardAttemptCode}
                   </p>
