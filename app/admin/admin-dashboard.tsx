@@ -259,6 +259,9 @@ export default function AdminDashboard() {
                 <span className={styles.pickTop}><b className={styles.diagnosticCode}>{attempt.diagnostic.code}</b><strong>{attempt.diagnostic.label}</strong></span>
                 <span className={styles.pickMeta}>{attempt.kind === "card" ? "Kartica" : "LIVE"} · {statusLabel(attempt.status)} · {formatNumber(attempt.packetCount)} paketa</span>
                 <span className={styles.pickMeta}>{formatTime(attempt.lastAt)} · {attempt.attemptCode}</span>
+                {["099", "037"].includes(attempt.diagnostic.code) && (
+                  <span className={styles.pickMeta}>Signal: {attempt.errorCode ?? "nije zabeležen"} · Poslednja faza: {attempt.lastConfirmedStage ?? attempt.stage ?? attempt.phase ?? "nije zabeležena"}</span>
+                )}
               </button>
             ))}
           </div>
