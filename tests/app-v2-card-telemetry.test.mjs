@@ -73,6 +73,37 @@ test("card black box records a complete transport and accepted pipeline", async 
   assert.equal(posted.at(-1).byteCount, 67_295);
 });
 
+test("completed 491-packet transfer reports categorized pipeline failures without leaking payload", async () => {
+  const cases = [
+    ["parser_error", "parser_rejected", "027"],
+    ["rejected_parser_result", "parser_rejected", "027"],
+    ["rejected_payload", "payload_invalid", "027"],
+    ["rejected_incomplete", "card_result_rejected", "038"],
+    ["rejected_invalid", "card_result_rejected", "038"],
+    ["session_rejected", "card_result_rejected", "038"],
+    ["unmapped_future_status", "unknown", "099"],
+  ];
+  for (const [status, errorCode, expectedCode] of cases) {
+    let events = null;
+    const telemetry = createAppV2CardTelemetry({cryptoImpl,
+      postTelemetry: async batch => {
+        events = sanitizeTechnicalTelemetryBatch(batch);
+        return {status:"accepted",accepted:events.length};
+      }});
+    telemetry.progress({submessages:491,byteLength:123200,complete:true});
+    telemetry.transportComplete();
+    await telemetry.finish({status});
+    const last = events.at(-1);
+    assert.deepEqual(events.slice(-2).map(item=>item.event),["card_transfer_complete","card_pipeline_error"]);
+    assert.equal(last.errorCode,errorCode);
+    assert.equal(last.packetCount,491);
+    const [admin] = summarizeTechnicalAttempts(events.slice().reverse().map((row,i)=>({...row,createdAt:1100-i})),1200);
+    assert.equal(admin.diagnostic.code,expectedCode);
+    assert.equal(JSON.stringify(events).includes("driverName"),false);
+    assert.equal(JSON.stringify(events).includes("rawPayload"),false);
+  }
+});
+
 test("diagnostic stage and exact timeout code survive the sanitized card failure", async () => {
  let final;
  const telemetry=createAppV2CardTelemetry({cryptoImpl,postTelemetry:async events=>{if(events.length>1)final=sanitizeTechnicalTelemetryBatch(events);return {status:"accepted",accepted:events.length};}});
