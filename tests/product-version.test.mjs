@@ -50,7 +50,7 @@ test("app, landing, admin and public endpoint all use the same release manifest"
   assert.ok(formatTachoCommandVersionBadge().includes("App 2026.12.25-beta.2"));
 });
 
-test("production workflow requires matching package and recorded release increase", () => {
+test("production workflow requires matching package and recorded release increase", async () => {
   assert.ok(readme.includes("| "+TACHOCOMMAND_VERSIONS.app+" | "+TACHOCOMMAND_VERSIONS.releaseDate+" |"));
   assert.ok(workflow.includes("node scripts/require-release-bump.mjs"));
   const gate = await read("../scripts/require-release-bump.mjs");
