@@ -104,6 +104,31 @@ test("completed 491-packet transfer reports categorized pipeline failures withou
   }
 });
 
+test("bounded parser errors survive controller result and telemetry without personal card text", async () => {
+  for (const [code, expected] of [
+    ["parser_tlv_invalid", "039"], ["parser_activity_missing", "040"],
+    ["parser_circular_invalid", "041"], ["parser_activity_invalid", "042"],
+    ["parser_rejected", "027"],
+  ]) {
+    let events;
+    const telemetry = createAppV2CardTelemetry({cryptoImpl,postTelemetry: async batch => {
+      events = sanitizeTechnicalTelemetryBatch(batch);
+      return {status:"accepted",accepted:events.length};
+    }});
+    telemetry.progress({submessages:491,byteLength:123200,complete:true});
+    telemetry.transportComplete();
+    await telemetry.finish({status:"parser_error", pipelineResult:{
+      status:"parser_error",parserFailureCode:code,card:null,snapshot:null
+    }});
+    assert.equal(events.at(-1).errorCode,code);
+    const [admin] = summarizeTechnicalAttempts(events.slice().reverse().map((row,i)=>({
+      ...row,createdAt:1100-i
+    })),1200);
+    assert.equal(admin.diagnostic.code,expected);
+    assert.equal(JSON.stringify(events).includes("PRIVATE DRIVER"),false);
+  }
+});
+
 test("diagnostic stage and exact timeout code survive the sanitized card failure", async () => {
  let final;
  const telemetry=createAppV2CardTelemetry({cryptoImpl,postTelemetry:async events=>{if(events.length>1)final=sanitizeTechnicalTelemetryBatch(events);return {status:"accepted",accepted:events.length};}});
