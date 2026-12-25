@@ -62,6 +62,24 @@ test("empty or missing payload is rejected before parser and storage", async () 
   assert.equal(writes, 0);
 });
 
+test("parser failures expose only fixed categories, never exception or private card data", async () => {
+  for (const [message, expected] of [
+    ["Truncated DDD TLV header", "parser_tlv_invalid"],
+    ["Driver_Activity_Data TLV not found", "parser_activity_missing"],
+    ["Broken previous-record-length chain", "parser_circular_invalid"],
+    ["Duplicate or non-monotonic activity minute", "parser_activity_invalid"],
+    ["PRIVATE DRIVER XYZ 99999999999", "parser_rejected"],
+  ]) {
+    const result = await handoffCompletedCardPayload({
+      payload: Uint8Array.from([1, 2, 3]),
+      parseCard: async () => { throw new Error(message); },
+    });
+    assert.equal(result.status, "parser_error");
+    assert.equal(result.parserFailureCode, expected);
+    assert.equal(JSON.stringify(result).includes(message), false);
+  }
+});
+
 test("parser exceptions fail closed and preserve the previous last-good snapshot", async () => {
   let writes = 0;
   const storage = { setItem: () => { writes += 1; } };
