@@ -94,16 +94,57 @@ test("two-week total means previous calendar week plus current week with complet
   assert.equal(result.fortnightDrivingMinutes, 9 * 60);
 });
 
-test("parser card adapter rejects a calendar gap inside the retained 56-day window", () => {
+test("parser card adapter accepts sparse valid activity records without inventing missing days", () => {
   const result = normalizeParserCardResult({
     complete: true,
     days: [
-      { date: "2026-09-16", segments: [] },
-      { date: "2026-09-18", segments: [] },
+      { date: "2026-09-16", segments: [{ activity: "work", startMinute: 60, endMinute: 120 }] },
+      { date: "2026-09-18", segments: [{ activity: "driving", startMinute: 480, endMinute: 520 }] },
     ],
   });
 
-  assert.equal(result, null);
+  assert.ok(result);
+  assert.equal(result.cardReadComplete, true);
+  assert.deepEqual(result.historyDays.map(day => day.dateIso), ["2026-09-16", "2026-09-18"]);
+  assert.equal(result.historyDaysAvailable, 2);
+  assert.equal(result.historyDays[1].drivingMinutes, 40);
+  assert.equal(result.fortnightDrivingMinutes, null);
+});
+
+test("missing day within fortnight never yields a false complete driving total", () => {
+  const start = Date.parse("2026-09-14T00:00:00.000Z");
+  const days = Array.from({ length: 9 }, (_, i) => ({
+    date: new Date(start + i * 86400000).toISOString().slice(0, 10),
+    segments: [
+      { activity: "rest", startMinute: 0, endMinute: 60 },
+      { activity: "driving", startMinute: 60, endMinute: 120 },
+      { activity: "rest", startMinute: 120, endMinute: 1440 },
+    ],
+  }));
+  const withGap = normalizeParserCardResult({
+    complete: true, days: days.filter(day => day.date !== "2026-09-16"),
+  });
+  assert.ok(withGap);
+  assert.equal(withGap.historyDaysAvailable, 8);
+  assert.equal(withGap.fortnightDrivingMinutes, null);
+  const complete = normalizeParserCardResult({ complete: true, days });
+  assert.ok(complete);
+  assert.equal(complete.fortnightDrivingMinutes, 9 * 60);
+});
+
+test("calendar gap outside fully covered fortnight does not invalidate a complete total", () => {
+  const start = Date.parse("2026-09-14T00:00:00.000Z");
+  const fortnight = Array.from({ length: 9 }, (_, i) => ({
+    date: new Date(start + i * 86400000).toISOString().slice(0, 10),
+    segments: [{ activity: "rest", startMinute: 0, endMinute: 1440 }],
+  }));
+  const result = normalizeParserCardResult({ complete: true, days: [
+    { date: "2026-08-28", segments: [{ activity: "rest", startMinute: 0, endMinute: 1440 }] },
+    ...fortnight,
+  ] });
+  assert.ok(result);
+  assert.equal(result.historyDaysAvailable, 10);
+  assert.equal(result.fortnightDrivingMinutes, 0);
 });
 
 test("parser card adapter may ignore an older gap outside the retained 56-day window", () => {
