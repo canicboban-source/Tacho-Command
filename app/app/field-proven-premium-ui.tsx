@@ -103,7 +103,7 @@ export default function FieldProvenPremiumUi({
   const t = copy[c.locale];
   const d = diagnosticCopy[c.locale];
   // Preserve a useful failure report for ordinary users without requiring ?diagnostics=1.
-  const showTerminalCardDiagnostic = c.phase === "error" && Boolean(c.cardDiagnostic?.errorCode);
+  const showTerminalCardDiagnostic = c.phase === "error" && Boolean(c.cardDiagnostic?.errorCode || c.cardDiagnostic?.stage === "transport_complete");
   const showCardDiagnostic = Boolean(c.diagnosticsEnabled) || showTerminalCardDiagnostic;
   const first = firstReadCopy[c.locale];
   const showFirstConnection = c.phase === "idle" && !state.live && !state.liveSnapshotAvailable && !c.accepted && !c.savedAvailable && !state.historyDays.length;
