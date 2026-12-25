@@ -4,6 +4,7 @@ import Link from "next/link";
 import { firstReadCopy } from "../../lib/first-read-copy.js";
 import { localizedLandingHref } from "../../lib/product-locale.js";
 import DayTimeline from "./day-timeline";
+import { calendarHistoryRows } from "../../lib/card-history-calendar.js";
 import { diagnosticCopy } from "../../lib/product-diagnostic-copy.js";
 import { appCopy as copy, APP_LANGUAGES, type AppLocale } from "../../lib/product-app-copy.js";
 import { reviewUtcCardBreaks, exportUtcCardCsv } from "../../lib/card-utc-review.js";
@@ -102,6 +103,9 @@ export default function FieldProvenPremiumUi({
   const [selected, setSelected] = useState<string | null>(null);
   const t = copy[c.locale];
   const d = diagnosticCopy[c.locale];
+  // Preserve a useful failure report for ordinary users without requiring ?diagnostics=1.
+  const showTerminalCardDiagnostic = c.phase === "error" && Boolean(c.cardDiagnostic?.errorCode || c.cardDiagnostic?.stage === "transport_complete");
+  const showCardDiagnostic = Boolean(c.diagnosticsEnabled) || showTerminalCardDiagnostic;
   const first = firstReadCopy[c.locale];
   const showFirstConnection = c.phase === "idle" && !state.live && !state.liveSnapshotAvailable && !c.accepted && !c.savedAvailable && !state.historyDays.length;
   const unsavedTitle = {sr:'Kartica proverena · nije sačuvana',en:'Card verified · not saved',de:'Karte geprüft · nicht gespeichert',ru:'Карта проверена · не сохранена',bg:'Картата е проверена · не е запазена',ro:'Card verificat · nesalvat',hu:'Kártya ellenőrizve · nincs mentve'}[c.locale];
@@ -142,6 +146,9 @@ export default function FieldProvenPremiumUi({
     availability: t.availability,
     rest: t.rest,
   };
+  const calendarDays = calendarHistoryRows(state.historyDays);
+  const noDataCopy = {sr:"Nema podataka",en:"No data",de:"Keine Daten",ru:"Нет данных",bg:"Няма данни",ro:"Nu există date",hu:"Nincs adat"}[c.locale];
+  const recordedCopy = {sr:"Zabeleženi dani",en:"Recorded days",de:"Erfasste Tage",ru:"Записанные дни",bg:"Записани дни",ro:"Zile înregistrate",hu:"Rögzített napok"}[c.locale];
   const day: FieldProvenHistoryDay | undefined = state.historyDays.find(
     (d) => d.dateIso === selected,
   );
@@ -280,7 +287,7 @@ export default function FieldProvenPremiumUi({
                   </>
                 )}
                 {!c.diagnosticsEnabled && c.phase === "card-reading" && (c.cardDiagnostic?.packetIdleMs ?? 0) >= 10000 && <p role="status">{d.stalled}</p>}
-                {c.diagnosticsEnabled && c.cardDiagnostic && (
+                {showCardDiagnostic && c.cardDiagnostic && (
                   <div>
                     {c.cardDiagnostic.errorCode && <p role="alert">{d.stop}: <code>{c.cardDiagnostic.errorCode}</code></p>}
                     {!c.cardDiagnostic.errorCode && (c.cardDiagnostic.packetIdleMs ?? 0) >= 10000 && <p role="status">{d.stalled}</p>}
@@ -312,7 +319,7 @@ export default function FieldProvenPremiumUi({
                     </details>
                   </div>
                 )}
-                {c.diagnosticsEnabled && c.cardAttemptCode && (
+                {showCardDiagnostic && c.cardAttemptCode && (
                   <p>
                     {t.support}: {c.cardAttemptCode}
                   </p>
@@ -357,7 +364,7 @@ export default function FieldProvenPremiumUi({
           <div className={styles.screen}>
             <h1>{t.history}</h1>
             <p>
-              {state.historyDaysAvailable}/56 {t.days} · {c.zone}
+              {recordedCopy}: {state.historyDaysAvailable} · {c.zone}
             </p>
             <p>
               {cutoffLabel}: {c.restoredLabel ?? "—"}
@@ -404,17 +411,22 @@ export default function FieldProvenPremiumUi({
                 </div>
               </>
             ) : state.historyDays.length ? (
-              state.historyDays.map((d) => (
+              calendarDays.map(({dateIso, status, day: d}) => d ? (
                 <button
                   className={styles.historyRow}
-                  key={d.dateIso ?? d.dateLabel}
-                  onClick={() => setSelected(d.dateIso)}
+                  key={dateIso}
+                  onClick={() => setSelected(dateIso)}
                 >
                   <strong>{d.dateLabel}</strong>
                   <span>{t.drive}</span>
                   <strong>{minutes(d.drivingMinutes)}</strong>
                   <span>›</span>
                 </button>
+              ) : (
+                <div className={styles.historyRow} key={dateIso} aria-label={dateIso + ": " + noDataCopy}>
+                  <strong>{dateIso}</strong>
+                  <span>{noDataCopy}</span>
+                </div>
               ))
             ) : (
               <p>{t.empty}</p>

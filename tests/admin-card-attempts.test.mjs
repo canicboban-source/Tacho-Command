@@ -41,6 +41,55 @@ test("unknown card failure does not claim a packet idle timeout", () => {
   assert.equal(attempt.diagnostic.code,"099");
 });
 
+test("generic transport error is classified without guessing its cause", () => {
+  const [attempt] = summarizeTechnicalAttempts([
+    {attemptCode:"TC-ABCDEF", event:"card_transfer_error", phase:"card_transfer", createdAt:1100,
+      packetCount:0, stage:"connecting", lastConfirmedStage:"none", errorCode:"transport_error"},
+  ], 1200);
+  assert.equal(attempt.status,"failed");
+  assert.equal(attempt.diagnostic.code,"037");
+  assert.match(attempt.diagnostic.label,/uzrok nije utvrđen/);
+  assert.equal(attempt.errorCode,"transport_error");
+  assert.equal(attempt.stage,"connecting");
+});
+
+test("unknown failure at packet 435 stays 099 instead of claiming idle timeout", () => {
+  const [attempt] = summarizeTechnicalAttempts([
+    {attemptCode:"TC-ABCDEF", event:"card_transfer_error", phase:"card_transfer", createdAt:1100,
+      packetCount:435, stage:"receiving", lastConfirmedStage:"receiving", errorCode:"unknown"},
+    {attemptCode:"TC-ABCDEF", event:"card_transfer_progress", phase:"card_transfer", createdAt:1000, packetCount:430},
+  ], 1200);
+  assert.equal(attempt.status,"failed");
+  assert.equal(attempt.diagnostic.code,"099");
+  assert.equal(attempt.packetCount,435);
+  assert.equal(attempt.lastConfirmedStage,"receiving");
+});
+
+test("generic transport error has a distinct code without asserting a physical cause", () => {
+  const [attempt] = summarizeTechnicalAttempts([
+    {attemptCode:"TC-ABCDEF", event:"card_transfer_error", phase:"card_transfer", createdAt:1100,
+      packetCount:0, stage:"connecting", lastConfirmedStage:"none", errorCode:"transport_error"},
+  ], 1200);
+  assert.equal(attempt.status,"failed");
+  assert.equal(attempt.errorCode,"transport_error");
+  assert.equal(attempt.stage,"connecting");
+  assert.equal(attempt.diagnostic.code,"037");
+  assert.match(attempt.diagnostic.label,/uzrok nije utvrđen/);
+});
+
+test("unknown mid-transfer failure remains 099 with its last received packet count", () => {
+  const [attempt] = summarizeTechnicalAttempts([
+    {attemptCode:"TC-ABCDEF", event:"card_transfer_error", phase:"card_transfer", createdAt:1100,
+      packetCount:435, stage:"receiving", lastConfirmedStage:"receiving", errorCode:"unknown"},
+    {attemptCode:"TC-ABCDEF", event:"card_transfer_progress", phase:"card_transfer", createdAt:1000,
+      packetCount:430, stage:"receiving"},
+  ], 1200);
+  assert.equal(attempt.diagnostic.code,"099");
+  assert.equal(attempt.packetCount,435);
+  assert.equal(attempt.lastConfirmedStage,"receiving");
+  assert.equal(attempt.errorCode,"unknown");
+});
+
 test("a completed LIVE attempt has a stable success code", () => {
   const [attempt] = summarizeTechnicalAttempts([
     {attemptCode:"TC-ABCDEF",event:"snapshot_complete",phase:"live_read",createdAt:1100},
