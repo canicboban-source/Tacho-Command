@@ -4,6 +4,13 @@ import {component,render} from './helpers/render-component.mjs';
 import {createFieldProvenProductState} from '../lib/field-proven-product-state.js';
 const Ui=await component('app/app/field-proven-premium-ui.tsx');
 const controls={phase:'idle',restoreState:'empty',restoredLabel:null,errorText:null,cardReadProgress:null,cardAttemptCode:null,versionLine:'test',locale:'sr',zone:'Europe/Vienna',periodLabel:'2026-09-21 — 2026-09-28',periodComplete:false,savedAvailable:false,screenAwake:false,accepted:false,onLocale(){},onShowSaved(){},onForget(){},onCancel(){},onConnect(){},onReadCard(){}};
+test('release and build show on first screen without opening Card tab',()=> {
+ const html=render(Ui,{state:createFieldProvenProductState(),controls:{...controls,versionLine:'Updated 2026-12-25 · Build abcdef123456'}});
+ assert.match(html,/App 2026\.12\.25-beta\.2/);
+ assert.match(html,/Build development/);
+ assert.match(html,/title="Updated 2026-12-25/);
+});
+
 test('empty screen shows unknown values and stationary instruction without a success verdict',()=>{
  const html=render(Ui,{state:createFieldProvenProductState(),controls});
  assert.match(html,/vozilo miruje/);assert.match(html,/Nema potvrđenih LIVE/);assert.doesNotMatch(html,/Nema trenutnog upozorenja|Puna pauza ostvarena|Kartica obrađena i sačuvana/);
