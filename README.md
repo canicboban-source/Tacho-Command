@@ -18,15 +18,15 @@ TachoCommand is a mobile-first web app for professional truck and bus drivers. C
 
 The app supports Serbian, English, German, Russian, Bulgarian, Romanian and Hungarian. Translation and device-menu parity still need native/field review.
 
-## Verified release checkpoint — November 1, 2026
+## Production release checkpoint — December 25, 2026
 
 | Evidence | Status |
 | --- | --- |
-| Published application source | [`73664bc9e6dc`](https://github.com/canicboban-source/Tacho-Command/commit/73664bc9e6dc45a8d893e785c1c079cb7a298a6e), PR #111 |
-| Release label | `2026.11.27-beta.1` · 2026-11-27 · **Card** shows the release date and build SHA |
-| Production deployment | [Cloudflare run #15](https://github.com/canicboban-source/Tacho-Command/actions/runs/41320622868) succeeded |
-| Live verification | `/app` displayed build `73664bc9e6dc`; technical telemetry readiness returned `ready` |
-| Automated verification | 353 tests passed; typecheck, builds and GitHub CI/quality checks passed; lint had zero errors and two existing warnings |
+| Published app code before version correction | [`ed67dc13`](https://github.com/canicboban-source/Tacho-Command/commit/ed67dc13200e32510ab11a1db8ca2c6c44dd2a20), PR #119 |
+| Label correction | Previous December 25 deploy retained the obsolete `2026.11.27-beta.1` human label; the newly prepared label is `2026.12.25-beta.2` and is **not live until its own verified deployment**. |
+| Previous production deployment | [Cloudflare run #51817266957](https://github.com/canicboban-source/Tacho-Command/actions/runs/51817266957) succeeded for `ed67dc13` |
+| New release verification | App/admin headers and `/api/version` will expose the release ID and source SHA; verify after a new successful deploy. |
+| Automated verification | December 25 card-fix release: CI, quality and production build checks passed; this new version-labelled release still requires its own CI and quality checks. |
 | Physical verification of this update | Pending the next stationary hardware read; automated checks do not replace it |
 
 This is a dated checkpoint, not a guarantee of current service health or universal device compatibility. This README update itself changes no application behavior and requires no deployment.
@@ -47,7 +47,7 @@ Saved canonical activity benefits from the new timeline projection. Card events 
 | --- | --- |
 | LIVE | Activity, continuous driving and cumulative break; optional daily/weekly driving values remain unknown when unavailable. Confirmed samples and saved values are distinguished. |
 | Card | Full Driver Card Slot 1 BLE download, actual packet/byte progress, cancellation, wake-lock request and bounded waits. |
-| History | Up to 56 retained UTC calendar days, projected to the phone's time zone, newest first. Day details include a timeline, durations and available insertion/removal markers. |
+| History | Available recorded history is retained without an arbitrary 56-record cutoff; missing calendar dates show No data rather than assumed rest or days off. Day details have timeline, durations and available insertion/removal markers. |
 | Periods | LIVE daily/weekly values and a card-derived previous-calendar-week plus current-week total. Missing dates keep the latter unknown; unknown intervals inside a day also keep the aggregate unconfirmed. |
 | Break screening | Scoped standard 4 h 30 min driving-break check: 45-minute break or ordered 15 + 30-minute split. Not a full infringement engine. |
 | Local data | Explicit saved-card selection, deletion and CSV overview. Failed reads preserve the previous good snapshot; failed persistence is clearly labelled. |
@@ -156,6 +156,7 @@ Use the existing **Cloudflare production deploy** workflow with the full reviewe
 
 | Release | Update date | Changes |
 | --- | --- | --- |
+| 2026.12.25-beta.2 | 2026-12-25 | Correct release ID, visible app/admin build, public version endpoint and enforced release-version gate. Incorporates prior card history / CSV / diagnostics updates from PR #119. Golden 0.32c unchanged. |
 | 2026.11.27-beta.1 | 2026-11-27 | Filtered Bluetooth selection with an all-devices fallback, localized connection guidance, partial LIVE status and ordered card diagnostics. |
 
-For every production release, update the shared version manifest and append the release date and changes here. The deployed build SHA identifies the exact source.
+Every production release must bump `lib/product-version.js` as well as root `package.json` and `package-lock.json`, and append its changes here. The production workflow checks the bump and release log before deploying. App and admin headers, plus the public `/api/version` endpoint, identify the release and build SHA. Golden transport is versioned independently and remains locked.
