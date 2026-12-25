@@ -1,6 +1,6 @@
 export declare const LAST_GOOD_CARD_SNAPSHOT_SCHEMA: "tc-card-snapshot-v1";
 export declare const LAST_GOOD_CARD_SNAPSHOT_STORAGE_KEY: "tachocommand.last-good-card-snapshot.v1";
-export declare const LAST_GOOD_CARD_SNAPSHOT_MAX_DAYS: 56;
+export declare const LAST_GOOD_CARD_SNAPSHOT_MAX_DAYS: 10000;
 
 export type LastGoodCardHistorySegment = Readonly<{
   kind: "drive" | "work" | "availability" | "rest";
