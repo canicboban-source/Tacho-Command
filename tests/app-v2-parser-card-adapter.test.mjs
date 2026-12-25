@@ -60,7 +60,7 @@ test("parser card adapter rejects duplicate dates and incomplete parser results"
   assert.equal(duplicate, null);
 });
 
-test("parser card adapter keeps only the latest 56 normalized days", () => {
+test("parser card adapter retains all 70 recorded activity days", () => {
   const start = Date.parse("2026-07-01T00:00:00.000Z");
   const days = Array.from({ length: 70 }, (_, index) => ({
     date: new Date(start + index * 86400000).toISOString().slice(0, 10),
@@ -70,8 +70,8 @@ test("parser card adapter keeps only the latest 56 normalized days", () => {
   const result = normalizeParserCardResult({ complete: true, days });
 
   assert.ok(result);
-  assert.equal(result.historyDaysAvailable, 56);
-  assert.equal(result.historyDays.length, 56);
+  assert.equal(result.historyDaysAvailable, 70);
+  assert.equal(result.historyDays.length, 70);
   assert.equal(result.fortnightDrivingMinutes, null); // Dates alone cannot certify the unrecorded hours.
   assert.equal(result.historyRangeEndIso, days.at(-1).date);
 });
@@ -147,7 +147,7 @@ test("calendar gap outside fully covered fortnight does not invalidate a complet
   assert.equal(result.fortnightDrivingMinutes, 0);
 });
 
-test("parser card adapter may ignore an older gap outside the retained 56-day window", () => {
+test("parser card adapter preserves older records and gaps beyond 56 days", () => {
   const start = Date.parse("2026-07-25T00:00:00.000Z");
   const retained = Array.from({ length: 56 }, (_, index) => ({
     date: new Date(start + index * 86400000).toISOString().slice(0, 10),
@@ -163,8 +163,8 @@ test("parser card adapter may ignore an older gap outside the retained 56-day wi
   });
 
   assert.ok(result);
-  assert.equal(result.historyDaysAvailable, 56);
-  assert.equal(result.historyRangeStartIso, retained[0].date);
+  assert.equal(result.historyDaysAvailable, 57);
+  assert.equal(result.historyRangeStartIso, "2026-07-01");
   assert.equal(result.historyRangeEndIso, retained.at(-1).date);
 });
 
