@@ -6,6 +6,7 @@ import { localizedLandingHref } from "../../lib/product-locale.js";
 import DayTimeline from "./day-timeline";
 import { calendarHistoryRows } from "../../lib/card-history-calendar.js";
 import { diagnosticCopy } from "../../lib/product-diagnostic-copy.js";
+import { formatTachoCommandVersionBadge } from "../../lib/product-version.js";
 import { appCopy as copy, APP_LANGUAGES, type AppLocale } from "../../lib/product-app-copy.js";
 import { reviewUtcCardBreaks, exportUtcCardCsv } from "../../lib/card-utc-review.js";
 import { liveGuidance, guidanceFor } from "../../lib/live-guidance.js";
@@ -181,7 +182,10 @@ export default function FieldProvenPremiumUi({
           <Link href={localizedLandingHref(c.locale)} className={styles.brandMark} aria-label="TachoCommand">
             TC
           </Link>
-          <strong>TachoCommand</strong>
+          <div className={styles.brandIdentity}>
+            <strong>TachoCommand</strong>
+            <small className={styles.visibleVersion} title={c.versionLine}>{formatTachoCommandVersionBadge()}</small>
+          </div>
         </div>
         <label>
           {t.language}

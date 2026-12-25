@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import styles from "./admin.module.css";
+import { formatTachoCommandVersionBadge } from "../../lib/product-version.js";
 
 type Overview = Readonly<{
   status: "ready";
@@ -164,7 +165,7 @@ export default function AdminDashboard() {
     return (
       <main className={styles.center}>
         <section className={styles.loginCard}>
-          <div className={styles.brand}><span>TC</span><div><small>PRIVATE CONTROL PLANE</small><strong>TachoCommand Admin</strong></div></div>
+          <div className={styles.brand}><span>TC</span><div><small>PRIVATE CONTROL PLANE</small><strong>TachoCommand Admin</strong><small>{formatTachoCommandVersionBadge()}</small></div></div>
           <h1>Super-user cockpit</h1>
           <p>Agregatni podaci i anonimni tehnički pokušaji. Bez imena vozača, brojeva kartica, registracija, lokacije ili raw tahografskih podataka.</p>
           <form onSubmit={login}>
@@ -208,7 +209,7 @@ export default function AdminDashboard() {
   return (
     <main className={styles.shell}>
       <header className={styles.topbar}>
-        <div className={styles.brand}><span>TC</span><div><small>PRIVATE CONTROL PLANE</small><strong>TachoCommand Admin</strong></div></div>
+        <div className={styles.brand}><span>TC</span><div><small>PRIVATE CONTROL PLANE</small><strong>TachoCommand Admin</strong><small>{formatTachoCommandVersionBadge()}</small></div></div>
         <div className={styles.topActions}>
           <span className={styles.safeBadge}>PRIVACY SAFE</span>
           <button type="button" onClick={() => void load()}>Osveži</button>

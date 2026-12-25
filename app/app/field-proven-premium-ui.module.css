@@ -4,6 +4,9 @@
 .shell :focus-visible { outline:3px solid #87ebc2; outline-offset:4px; }
 .topbar { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:16px max(16px,calc((100vw - 840px)/2)); background:#0c151e; border-bottom:1px solid #23323e; }
 .brand { display:flex; align-items:center; gap:10px; font-size:16px; letter-spacing:-.04em; }
+.brandIdentity { display:grid; min-width:0; gap:1px; }
+.brandIdentity strong { white-space:nowrap; }
+.brandIdentity .visibleVersion { display:block; font-size:10px; font-weight:500; color:#b3c9d6; line-height:1.35; letter-spacing:0; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
 .brandMark { width:36px; height:36px; display:grid; place-items:center; background:#a3f3ce; border-radius:11px; color:#10251e; font-size:14px; font-weight:900; text-decoration:none; }
 .topbar label { font-size:0; }
 .shell select { width:122px; max-width:32vw; min-height:40px; border:1px solid #334651; border-radius:10px; padding:8px; color:#d6e5eb; background:#121f29; font-size:13px; }
@@ -75,7 +78,7 @@
 .navIcon { font-size:23px; line-height:1; font-weight:500; }
 .bottomNav .activeTab { color:#a3f3ce; background:#172d28; }
 @media(min-width:700px) { .screen { gap:18px; }.metricsGrid { grid-template-columns:repeat(3,1fr); }.metricPanel { padding:22px; }.bottomNav small { font-size:12px; } }
-@media(max-width:360px) { .brand > strong { font-size:14px; }.content { padding-inline:12px; }.daySequenceRow { grid-template-columns:80px 1fr; }.daySequenceRow > span { grid-column:2; }.periodCard { flex-wrap:wrap; }.metricPanel { padding:14px; } }
+@media(max-width:360px) { .brandIdentity > strong { font-size:14px; }.content { padding-inline:12px; }.daySequenceRow { grid-template-columns:80px 1fr; }.daySequenceRow > span { grid-column:2; }.periodCard { flex-wrap:wrap; }.metricPanel { padding:14px; } }
 
 .timelineControls { display:flex; align-items:center; gap:8px; margin-bottom:14px; }
 .timelineControls > span { margin-right:auto; font-size:13px; color:#b9ccd7; }
