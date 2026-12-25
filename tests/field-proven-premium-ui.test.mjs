@@ -72,6 +72,19 @@ test('terminal error details stay hidden after a successful reconnect in normal 
   assert.doesNotMatch(html, /TC-7F2K9M|transport_error|Detaljna dijagnostika/);
 });
 
+test('completed transport followed by pipeline failure exposes support code in normal mode', () => {
+  const html = render(Ui, {
+    state: createFieldProvenProductState(),
+    controls: {...controls,phase:'error',diagnosticsEnabled:false,cardAttemptCode:'TC-ABCDEF',
+      cardDiagnostic:{stage:'transport_complete',lastConfirmedStage:'transport_complete',
+        errorCode:null,elapsedMs:199400,packets:491,bytes:123200,
+        pendingResponses:0,firstPacketTimeoutMs:90000,events:[]}},
+  });
+  assert.match(html,/Detaljna dijagnostika/);
+  assert.match(html,/TC-ABCDEF/);
+  assert.match(html,/Preuzmi dijagnostiku/);
+});
+
 test('detailed diagnostics expose stalled progress and a local export action',()=>{
  const html=render(Ui,{state:createFieldProvenProductState(),controls:{...controls,phase:'card-reading',diagnosticsEnabled:true,cardDiagnostic:{stage:'receiving',lastConfirmedStage:'receiving',errorCode:null,elapsedMs:80000,packets:107,bytes:26000,pendingResponses:1,firstPacketTimeoutMs:90000,cardIdleTimeoutMs:60000,packetIdleMs:11000,ackRequested:108,ackWritten:108,events:[{ms:69000,event:'ack:write_complete',counter:108}]}}});
  assert.match(html,/Prenos čeka sledeći paket/);assert.match(html,/Preuzmi dijagnostiku/);assert.match(html,/ack:write_complete/);assert.match(html,/counter=108/);
