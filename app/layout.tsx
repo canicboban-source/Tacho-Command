@@ -12,7 +12,7 @@ export const metadata: Metadata = {
     template: "%s | TachoCommand",
   },
   description:
-    "TachoCommand čita podržanu Smart Tacho 2 driver karticu preko telefona, prikazuje dostupnu istoriju do 56 dana, aktivnosti i potvrđene zbirne podatke.",
+    "TachoCommand čita karticu vozača sa podržanog tahografa preko telefona i prikazuje aktivnosti i zbirove za sve pročitane dane.",
   applicationName: "TachoCommand",
   appleWebApp: {
     capable: true,
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     title: "TachoCommand",
   },
   formatDetection: { telephone: false },
-  other: { "codex-preview": "development", "application-status": "closed-beta" },
+  other: { "codex-preview": "development", "application-status": "open-beta" },
   icons: {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",

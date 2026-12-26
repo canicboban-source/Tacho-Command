@@ -31,3 +31,11 @@ test('all seven legal translations identify the supplied private controller and 
  const source=await readFile(new URL('../app/localized-legal-page.tsx',import.meta.url),'utf8');
  assert.match(source,/Boban Canic/);assert.match(source,/Beim Spitzerriegel 2/);assert.match(source,/2500 Baden/);
 });
+test('landing does not cap card history at 56 days and states the Bluetooth-only hardware limit',()=>{
+ for(const locale of ['sr','en','de','ru','bg','ro','hu']) {
+  const html=render(Landing,{initialLocale:locale});
+  assert.doesNotMatch(html,/(?:do|up to|bis zu|до|până la|akár|legfeljebb) 56(?! napnál)/i,locale);
+  assert.doesNotMatch(html,/56\s*(?:\/|od|out of|von|из|от|din)\s*(?:de )?56/i,locale);
+  assert.match(html,/Bluetooth-a ne može|without Bluetooth|ohne Bluetooth|без Bluetooth|fără Bluetooth|Bluetooth nélküli/,locale);
+ }
+});
