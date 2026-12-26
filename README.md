@@ -18,16 +18,14 @@ TachoCommand is a mobile-first web app for professional truck and bus drivers. C
 
 The app supports Serbian, English, German, Russian, Bulgarian, Romanian and Hungarian. Translation and device-menu parity still need native/field review.
 
-## Production release checkpoint — December 25, 2026
+## Production release checkpoint — December 26, 2026
 
 | Evidence | Status |
 | --- | --- |
-| Published app code before version correction | [`ed67dc13`](https://github.com/canicboban-source/Tacho-Command/commit/ed67dc13200e32510ab11a1db8ca2c6c44dd2a20), PR #119 |
-| Label correction | Previous December 25 deploy retained the obsolete `2026.11.27-beta.1` human label; the newly prepared label is `2026.12.25-beta.2` and is **not live until its own verified deployment**. |
-| Previous production deployment | [Cloudflare run #51817266957](https://github.com/canicboban-source/Tacho-Command/actions/runs/51817266957) succeeded for `ed67dc13` |
-| New release verification | App/admin headers and `/api/version` will expose the release ID and source SHA; verify after a new successful deploy. |
-| Automated verification | December 25 card-fix release: CI, quality and production build checks passed; this new version-labelled release still requires its own CI and quality checks. |
-| Physical verification of this update | Pending the next stationary hardware read; automated checks do not replace it |
+| Release | `2026.12.26-beta.1`: card fixes from PR #122 and the React security update from PR #121. Live only after its own verified deployment; compare `/api/version`. |
+| Previous release | `2026.12.25-beta.2` |
+| Automated verification | CI, quality and production build checks are required before deployment. |
+| Physical verification | One owner card was read on December 26 with the isolated preview of this code and parsed completely. Comparison with a tachograph printout, older-vehicle days, damaged records and crew driving are still to be confirmed on real cards. |
 
 This is a dated checkpoint, not a guarantee of current service health or universal device compatibility. This README update itself changes no application behavior and requires no deployment.
 
@@ -156,6 +154,7 @@ Use the existing **Cloudflare production deploy** workflow with the full reviewe
 
 | Release | Update date | Changes |
 | --- | --- | --- |
+| 2026.12.26-beta.1 | 2026-12-26 | Days recorded in older vehicles are combined with newer records; one unreadable day no longer rejects the card; 45 minutes as crew passenger gives a possible instead of a certain exceedance (PR #122). React Server Components updated to 19.2.9 (PR #121). Golden 0.32c unchanged. |
 | 2026.12.25-beta.2 | 2026-12-25 | Correct release ID, visible app/admin build, public version endpoint and enforced release-version gate. Incorporates prior card history / CSV / diagnostics updates from PR #119. Golden 0.32c unchanged. |
 | 2026.11.27-beta.1 | 2026-11-27 | Filtered Bluetooth selection with an all-devices fallback, localized connection guidance, partial LIVE status and ordered card diagnostics. |
 

@@ -26,7 +26,7 @@ test("shared release identity is dated and transport label stays locked", () => 
   assert.equal(versions.releaseDate,[match[1],match[2],match[3]].join("-"));
   assert.equal(versions.site, versions.app);
   assert.equal(versions.product, versions.app);
-  assert.equal(versions.cardEngine,"parser-native-history-2026.12.25");
+  assert.equal(versions.cardEngine,"parser-native-history-2026.12.26");
   assert.equal(versions.transport,"golden-0.32c");
   assert.equal(packageJson.version,versions.app);
   assert.equal(packageLock.version,versions.app);
@@ -43,11 +43,11 @@ test("app, landing, admin and public endpoint all use the same release manifest"
   assert.ok(versionAPI.includes("TACHOCOMMAND_VERSIONS"));
   assert.ok(versionAPI.includes("getTachoCommandBuildSha"));
   const line = formatTachoCommandVersionLine();
-  for(const entry of ["Updated 2026-12-25","Site 2026.12.25-beta.2","App 2026.12.25-beta.2",
-    "Card parser-native-history-2026.12.25","Transport golden-0.32c","Build "+getTachoCommandBuildSha()]){
+  for(const entry of ["Updated 2026-12-26","Site 2026.12.26-beta.1","App 2026.12.26-beta.1",
+    "Card parser-native-history-2026.12.26","Transport golden-0.32c","Build "+getTachoCommandBuildSha()]){
     assert.ok(line.includes(entry), entry);
   }
-  assert.ok(formatTachoCommandVersionBadge().includes("App 2026.12.25-beta.2"));
+  assert.ok(formatTachoCommandVersionBadge().includes("App 2026.12.26-beta.1"));
 });
 
 test("production workflow requires matching package and recorded release increase", async () => {
