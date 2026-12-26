@@ -3,6 +3,7 @@ export type AppV2CanonicalCardSegment = Readonly<{
   startMinute: number;
   endMinute: number;
   cardStatus: "inserted" | "not-inserted";
+  crewPassenger?: true;
 }>;
 
 export type AppV2CanonicalCardDay = Readonly<{
@@ -17,6 +18,10 @@ export type AppV2CanonicalCardParseResult = Readonly<{
   driverName: string | null;
   cardLast4: string | null;
   days: readonly AppV2CanonicalCardDay[];
+  /** Dates found on the card whose activity could not be read in either list. */
+  unreadableDates: readonly string[];
+  /** Part of a list was damaged so its dates are not known. */
+  recordsLost: boolean;
 }>;
 
 export declare function parseAppV2CardPayload(

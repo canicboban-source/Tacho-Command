@@ -8,6 +8,7 @@ export type LastGoodCardHistorySegment = Readonly<{
   startMinute?: number | null;
   endMinute?: number | null;
   cardStatus?: "inserted" | "not-inserted" | null;
+  crewPassenger?: true;
   label?: string | null;
 }>;
 
@@ -35,6 +36,8 @@ export type LastGoodCardState = Readonly<{
   historyDays: readonly LastGoodCardHistoryDay[];
   historyRangeStartIso: string | null;
   historyRangeEndIso: string | null;
+  historyUnreadableDates?: readonly string[];
+  historyRecordsLost?: true;
   attentionTitle: string | null;
   attentionBody: string | null;
   slotLabel: string | null;

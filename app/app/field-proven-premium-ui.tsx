@@ -9,6 +9,7 @@ import { diagnosticCopy } from "../../lib/product-diagnostic-copy.js";
 import { formatTachoCommandVersionBadge } from "../../lib/product-version.js";
 import { appCopy as copy, APP_LANGUAGES, type AppLocale } from "../../lib/product-app-copy.js";
 import { reviewUtcCardBreaks, exportUtcCardCsv } from "../../lib/card-utc-review.js";
+import { cardReviewCopy } from "../../lib/card-review-copy.js";
 import { liveGuidance, guidanceFor } from "../../lib/live-guidance.js";
 import { classifyLiveError } from "../../lib/live-error.js";
 import { useSyncExternalStore, useState } from "react";
@@ -130,6 +131,12 @@ export default function FieldProvenPremiumUi({
     ro: {"title": "Verificarea pauzelor", "scope": "Regula standard: 4 h 30 min de conducere; pauză de 45 min sau cel puțin 15 + 30 min, în această ordine. Rezultatele se aplică acestui regim. Regimurile speciale, timpul de lucru și repausul zilnic/săptămânal nu sunt verificate.", "none": "Această verificare nu a identificat depășiri. Aceasta nu exclude alte încălcări.", "gap": "Date incomplete sau ore ambigue: o parte din istoric nu a putut fi verificată.", "excess": "Depășire", "count": "Perioade de verificat"},
     hu: {"title": "Vezetési szünetek ellenőrzése", "scope": "Általános szabály: 4 óra 30 perc vezetés; 45 perc szünet vagy legalább 15 + 30 perc, ebben a sorrendben. Az eredmények erre a szabályra vonatkoznak. A különleges szabályok, a munkaidő és a napi/heti pihenő nincs ellenőrizve.", "none": "Az ellenőrzés nem talált túllépést. Ez nem zárja ki más szabálysértések lehetőségét.", "gap": "Hiányos vagy bizonytalan időadatok: az előzmények egy része nem ellenőrizhető.", "excess": "Túllépés", "count": "Ellenőrizendő időszakok"},
   }[c.locale];
+  const reviewCopy = cardReviewCopy[c.locale];
+  const onlyPossible = analysis.findings.every(f => f.status === "review");
+  const unreadableNotice = <>
+    {analysis.unreadableDates.length > 0 && <p>{reviewCopy.unreadable}: {analysis.unreadableDates.join(", ")}</p>}
+    {analysis.recordsLost && <p>{reviewCopy.lost}</p>}
+  </>;
   const busy =
     c.phase === "card-reading" ||
     c.phase === "card-preparing" ||
@@ -215,7 +222,7 @@ export default function FieldProvenPremiumUi({
             </button>
           </section>
         )}
-        {tab !== "attention" && analysis.findings.length > 0 && <button className={styles.breakNotice} onClick={() => setTab("attention")}>{warningCopy.count}: {analysis.findings.length}</button>}
+        {tab !== "attention" && analysis.findings.length > 0 && <button className={onlyPossible ? `${styles.breakNotice} ${styles.breakPossible}` : styles.breakNotice} onClick={() => setTab("attention")}>{warningCopy.count}: {analysis.findings.length}</button>}
         {showFirstConnection && <section className={styles.firstConnectionPanel} aria-labelledby="first-connection-title">
           <span className={styles.firstConnectionKicker}>TachoCommand</span>
           <h1 id="first-connection-title">{first.title}</h1>
@@ -373,6 +380,7 @@ export default function FieldProvenPremiumUi({
             <p>
               {cutoffLabel}: {c.restoredLabel ?? "—"}
             </p>
+            {unreadableNotice}
             {day ? (
               <>
                 <button onClick={() => setSelected(null)}>← {t.back}</button>
@@ -443,11 +451,13 @@ export default function FieldProvenPremiumUi({
             <p>{warningCopy.scope}</p>
             {!state.historyDays.length ? <p>{t.empty}</p> : <>
               {analysis.incomplete && <p>{warningCopy.gap}</p>}
+              {unreadableNotice}
               {!analysis.findings.length && <p>{warningCopy.none}</p>}
-              {analysis.findings.map((f, i) => <section className={styles.breakFinding} key={i}>
+              {analysis.findings.map((f, i) => <section className={f.status === "review" ? `${styles.breakFinding} ${styles.breakPossible}` : styles.breakFinding} key={i}>
                 <h2>{f.startLabel} – {f.endLabel}</h2>
                 <p>{t.drive}: <strong>{minutes(f.drivingMinutes)}</strong></p>
-                <p>{warningCopy.excess}: <strong>{f.excessMinutes} min</strong></p>
+                <p>{f.status === "review" ? reviewCopy.possible : warningCopy.excess}: <strong>{f.status === "exceedance" && f.minimumExcessMinutes < f.excessMinutes ? `${f.minimumExcessMinutes}–${f.excessMinutes}` : f.excessMinutes} min</strong></p>
+                {f.minimumExcessMinutes < f.excessMinutes && <p>{reviewCopy.crew}</p>}
               </section>)}
             </>}
           </section>

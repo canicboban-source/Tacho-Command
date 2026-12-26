@@ -47,9 +47,9 @@ Saved canonical activity benefits from the new timeline projection. Card events 
 | --- | --- |
 | LIVE | Activity, continuous driving and cumulative break; optional daily/weekly driving values remain unknown when unavailable. Confirmed samples and saved values are distinguished. |
 | Card | Full Driver Card Slot 1 BLE download, actual packet/byte progress, cancellation, wake-lock request and bounded waits. |
-| History | Available recorded history is retained without an arbitrary 56-record cutoff; missing calendar dates show No data rather than assumed rest or days off. Day details have timeline, durations and available insertion/removal markers. |
+| History | Available recorded history is retained without an arbitrary 56-record cutoff; missing calendar dates show No data rather than assumed rest or days off. Older- and newer-generation activity lists are combined per day; an unreadable day is reported without rejecting the rest of the card. Day details have timeline, durations and available insertion/removal markers. |
 | Periods | LIVE daily/weekly values and a card-derived previous-calendar-week plus current-week total. Missing dates keep the latter unknown; unknown intervals inside a day also keep the aggregate unconfirmed. |
-| Break screening | Scoped standard 4 h 30 min driving-break check: 45-minute break or ordered 15 + 30-minute split. Not a full infringement engine. |
+| Break screening | Scoped standard 4 h 30 min driving-break check: 45-minute break or ordered 15 + 30-minute split. Crew passenger time of 45 minutes marks an exceedance as possible instead of certain. Not a full infringement engine. |
 | Local data | Explicit saved-card selection, deletion and CSV overview. Failed reads preserve the previous good snapshot; failed persistence is clearly labelled. |
 | Product | Seven-language landing/app surfaces, installation help and pairing guidance; guide parity and translations need device/native review. |
 | Support | Random attempt codes, restricted technical telemetry, queued delivery and authenticated admin overview. |
