@@ -1,7 +1,7 @@
 {
   "name": "TachoCommand — Driver Cockpit",
   "short_name": "TachoCommand",
-  "description": "OLED cockpit za profesionalne vozače: Smart Tacho 2 card download, 56-day timeline, pauze, upozorenja i rule profiles.",
+  "description": "Lični pregled kartice vozača: očitavanje preko Bluetooth-a, istorija po danima, zbirovi vožnje i osnovna provera pauza.",
   "id": "/app",
   "start_url": "/app",
   "scope": "/",

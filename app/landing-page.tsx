@@ -50,19 +50,19 @@ const copy = {
       "Vrati se na normalni ekran. OK, strelica dole dva puta, VOZAČ 1, OK; strelica dole tri puta, BLUETOOTH, OK, PAIRING.",
       "Pritisni OK na PAIRING. Kada tahograf zatraži povezivanje, u Android Bluetooth podešavanjima izaberi DTCO.",
       "Proveri da je šestocifreni PIN isti na oba ekrana. Potvrdi na telefonu; na DTCO 4.1a izaberi Ja strelicom dole i potvrdi OK.",
-      "Tek nakon uspešnog uparivanja otvori TachoCommand i izaberi uređaj u browser dijalogu.",
+      "Tek nakon uspešnog uparivanja otvori TachoCommand i izaberi uređaj u prozoru koji otvori Chrome.",
     ],
     pairNote:
       "Nazivi menija zavise od jezika uređaja. Ovi koraci su za potvrđeni 4.1a; druge verzije zahtevaju proveru.",
     trouble:
-      "Ako uređaj nije vidljiv, proveri Bluetooth, Nearby devices dozvolu, ITS i slot kartice. Ne briši postojeće uparivanje kao prvi korak.",
+      "Ako uređaj nije vidljiv, proveri Bluetooth, dozvolu „Uređaji u blizini”, ITS podatke i da li je kartica u slotu 1. Ne briši postojeće uparivanje kao prvi korak.",
     trust: "Jasno šta je potvrđeno",
     tested: "FIELD PROVEN · VDO DTCO 4.1 / 4.1a · Android Chrome · Slot 1",
     scope:
-      "Dokazani download nije potvrda podrške za svaki model. Drugi tahografi i iPhone/Safari nisu potvrđeni za ovu putanju. Dostupna je osnovna provera pauza po standardnom pravilu 4 h 30 min. To nije potpuna analiza prekršaja niti provera DDD potpisa.",
+      "Uspešno očitavanje na jednom modelu ne znači da rade svi. Drugi tahografi i iPhone/Safari nisu potvrđeni za ovu putanju. Dostupna je osnovna provera pauza po standardnom pravilu 4 h 30 min. To nije potpuna analiza prekršaja niti provera DDD potpisa.",
     privacy: "Podaci i privatnost",
     privacyText:
-      "Kartična istorija se obrađuje i čuva lokalno. Ograničena tehnička telemetrija služi dijagnostici; ne sadrži ime vozača, raw karticu ili lokaciju. Detalji su u politici privatnosti.",
+      "Kartična istorija se obrađuje i čuva lokalno. Ograničena tehnička telemetrija služi dijagnostici; ne sadrži ime vozača, sadržaj kartice ili lokaciju. Detalji su u politici privatnosti.",
     beta: "Beta koju proveravamo zajedno",
     betaText:
       "Pristup za sve, bez prijave, potvrde mejla, kupovine i vremenskog ograničenja tokom otvorene bete. Vremena proveri na zvaničnom tahografu.",
@@ -249,7 +249,7 @@ export default function LandingPage({
     {id: 'connection', title: story.steps[0], body: t.steps[1] + ' ' + firstReadCopy[locale].steps[2], image: 'connected', width: 720, height: 238, caption: story.captions[0]},
     {id: 'read', title: story.steps[1], body: help.faq[2][1], image: 'reading', width: 720, height: 464, caption: story.captions[1]},
     {id: 'overview', title: story.steps[2], body: product.features[0][1], image: 'overview', width: 720, height: 800, caption: story.captions[3]},
-    {id: 'history', title: story.steps[3], body: product.features[2][1], image: 'history', width: 720, height: 1072, caption: story.captions[4]},
+    {id: 'history', title: story.steps[3], body: product.features[2][1], image: 'history-days', width: 720, height: 612, caption: story.captions[4]},
     {id: 'day', title: story.steps[4], body: help.uses[0][1], image: 'day', width: 720, height: 464, caption: story.captions[5]},
     {id: 'periods', title: story.steps[5], body: product.features[1][1], image: 'periods', width: 720, height: 928, caption: story.captions[6]},
     {id: 'breaks', title: story.steps[6], body: product.features[3][1], image: 'break-check', width: 720, height: 500, caption: story.captions[7]},

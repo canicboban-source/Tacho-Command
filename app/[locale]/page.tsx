@@ -5,26 +5,26 @@ import LandingPage, { type Locale } from "../landing-page";
 const locales = ["sr", "en", "de", "ru", "bg", "ro", "hu"] as const satisfies readonly Locale[];
 
 const seo = {
-  hu: {"title": "TachoCommand — A te napod. A te kezedben.", "description": "Csatlakoztasd a tachográfot. Olvasd ki a kártyát. Tekintsd át az 56 napodat — érthetően, a telefonodon.", "openGraphLocale": "hu_HU"},
-  ro: {"title": "TachoCommand — Ziua ta. În mâinile tale.", "description": "Conectează tahograful. Citește cardul. Înțelege cele 56 de zile — clar și direct pe telefon.", "openGraphLocale": "ro_RO"},
-  bg: {"title": "TachoCommand — Твоят ден. В твоите ръце.", "description": "Свържи тахографа. Прочети картата. Разгледай своите 56 дни — ясно и направо на телефона.", "openGraphLocale": "bg_BG"},
-  ru: {"title": "TachoCommand — Твой день. В твоих руках.", "description": "Подключи тахограф. Считай карту. Посмотри свои 56 дней — понятно и прямо на телефоне.", "openGraphLocale": "ru_RU"},
+  hu: {"title": "TachoCommand — A te napod. A te kezedben.", "description": "Csatlakoztasd a tachográfot. Olvasd ki a kártyát. Tekintsd át az előzményeidet — érthetően, a telefonodon.", "openGraphLocale": "hu_HU"},
+  ro: {"title": "TachoCommand — Ziua ta. În mâinile tale.", "description": "Conectează tahograful. Citește cardul. Înțelege-ți istoricul — clar și direct pe telefon.", "openGraphLocale": "ro_RO"},
+  bg: {"title": "TachoCommand — Твоят ден. В твоите ръце.", "description": "Свържи тахографа. Прочети картата. Разгледай своята история — ясно и направо на телефона.", "openGraphLocale": "bg_BG"},
+  ru: {"title": "TachoCommand — Твой день. В твоих руках.", "description": "Подключи тахограф. Считай карту. Посмотри свою историю — понятно и прямо на телефоне.", "openGraphLocale": "ru_RU"},
   sr: {
     title: "TachoCommand — Smart Tacho 2 cockpit za profesionalne vozače",
     description:
-      "Očitaj podržanu Smart Tacho 2 karticu vozača preko Android/Chrome Bluetooth puta i pretvori Gen2 v2 istoriju u jasan 56-day cockpit.",
+      "Očitaj karticu vozača preko Bluetooth-a, u Chrome-u na Android telefonu. Pregledaj vožnju, rad i odmor za svaki dan pročitan sa kartice.",
     openGraphLocale: "sr_RS",
   },
   en: {
     title: "TachoCommand — Smart Tacho 2 driver-card cockpit",
     description:
-      "Read a supported Smart Tacho 2 driver card through Android/Chrome Bluetooth and turn Gen2 v2 history into a clear 56-day cockpit.",
+      "Read your driver card over Bluetooth with Chrome on an Android phone. Review driving, work and rest for every day read from the card.",
     openGraphLocale: "en_GB",
   },
   de: {
     title: "TachoCommand — Smart Tacho 2 Fahrerkarte-Cockpit",
     description:
-      "Unterstützte Smart Tacho 2 Fahrerkarte per Android/Chrome Bluetooth auslesen und Gen2-v2-Historie als klares 56-Tage-Cockpit anzeigen.",
+      "Fahrerkarte per Bluetooth mit Chrome auf dem Android-Smartphone auslesen. Lenkzeit, Arbeit und Ruhe für jeden ausgelesenen Tag ansehen.",
     openGraphLocale: "de_AT",
   },
 } as const;
@@ -55,7 +55,7 @@ export async function generateMetadata({
 
   const meta = seo[locale];
   return {
-    title: meta.title,
+    title: { absolute: meta.title },
     description: meta.description,
     alternates: {
       canonical: `/${locale}`,
