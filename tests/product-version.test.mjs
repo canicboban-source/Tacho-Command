@@ -43,11 +43,11 @@ test("app, landing, admin and public endpoint all use the same release manifest"
   assert.ok(versionAPI.includes("TACHOCOMMAND_VERSIONS"));
   assert.ok(versionAPI.includes("getTachoCommandBuildSha"));
   const line = formatTachoCommandVersionLine();
-  for(const entry of ["Updated 2026-12-26","Site 2026.12.26-beta.1","App 2026.12.26-beta.1",
+  for(const entry of ["Updated 2026-12-26","Site 2026.12.26-beta.2","App 2026.12.26-beta.2",
     "Card parser-native-history-2026.12.26","Transport golden-0.32c","Build "+getTachoCommandBuildSha()]){
     assert.ok(line.includes(entry), entry);
   }
-  assert.ok(formatTachoCommandVersionBadge().includes("App 2026.12.26-beta.1"));
+  assert.ok(formatTachoCommandVersionBadge().includes("App 2026.12.26-beta.2"));
 });
 
 test("production workflow requires matching package and recorded release increase", async () => {

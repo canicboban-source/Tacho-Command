@@ -23,6 +23,7 @@ The app supports Serbian, English, German, Russian, Bulgarian, Romanian and Hung
 | Evidence | Status |
 | --- | --- |
 | Release | `2026.12.26-beta.1`: card fixes from PR #122 and the React security update from PR #121. Live only after its own verified deployment; compare `/api/version`. |
+| Landing update | `2026.12.26-beta.2`: corrected landing page text only. Live only after its own verified deployment. |
 | Previous release | `2026.12.25-beta.2` |
 | Automated verification | CI, quality and production build checks are required before deployment. |
 | Physical verification | One owner card was read on December 26 with the isolated preview of this code and parsed completely. Comparison with a tachograph printout, older-vehicle days, damaged records and crew driving are still to be confirmed on real cards. |
@@ -154,6 +155,7 @@ Use the existing **Cloudflare production deploy** workflow with the full reviewe
 
 | Release | Update date | Changes |
 | --- | --- | --- |
+| 2026.12.26-beta.2 | 2026-12-26 | Landing page in all seven languages: history is no longer described as limited to 56 days, the app is described as a personal overview for drivers and as Bluetooth-only, and the outdated history screenshot, search descriptions and duplicated page titles are corrected. App, card parser and Golden 0.32c unchanged. |
 | 2026.12.26-beta.1 | 2026-12-26 | Days recorded in older vehicles are combined with newer records; one unreadable day no longer rejects the card; 45 minutes as crew passenger gives a possible instead of a certain exceedance (PR #122). React Server Components updated to 19.2.9 (PR #121). Golden 0.32c unchanged. |
 | 2026.12.25-beta.2 | 2026-12-25 | Correct release ID, visible app/admin build, public version endpoint and enforced release-version gate. Incorporates prior card history / CSV / diagnostics updates from PR #119. Golden 0.32c unchanged. |
 | 2026.11.27-beta.1 | 2026-11-27 | Filtered Bluetooth selection with an all-devices fallback, localized connection guidance, partial LIVE status and ordered card diagnostics. |
