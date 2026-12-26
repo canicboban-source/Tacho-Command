@@ -5,10 +5,10 @@ import {createFieldProvenProductState} from '../lib/field-proven-product-state.j
 const Ui=await component('app/app/field-proven-premium-ui.tsx');
 const controls={phase:'idle',restoreState:'empty',restoredLabel:null,errorText:null,cardReadProgress:null,cardAttemptCode:null,versionLine:'test',locale:'sr',zone:'Europe/Vienna',periodLabel:'2026-09-21 — 2026-09-28',periodComplete:false,savedAvailable:false,screenAwake:false,accepted:false,onLocale(){},onShowSaved(){},onForget(){},onCancel(){},onConnect(){},onReadCard(){}};
 test('release and build show on first screen without opening Card tab',()=> {
- const html=render(Ui,{state:createFieldProvenProductState(),controls:{...controls,versionLine:'Updated 2026-12-25 · Build abcdef123456'}});
- assert.match(html,/App 2026\.12\.25-beta\.2/);
+ const html=render(Ui,{state:createFieldProvenProductState(),controls:{...controls,versionLine:'Updated 2026-12-26 · Build abcdef123456'}});
+ assert.match(html,/App 2026\.12\.26-beta\.1/);
  assert.match(html,/Build development/);
- assert.match(html,/title="Updated 2026-12-25/);
+ assert.match(html,/title="Updated 2026-12-26/);
 });
 
 test('empty screen shows unknown values and stationary instruction without a success verdict',()=>{
