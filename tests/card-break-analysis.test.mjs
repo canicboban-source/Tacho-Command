@@ -48,3 +48,24 @@ test('missing leading/trailing activity marks screening incomplete without erasi
  assert.equal(analyzeCardBreaks([day([['rest',60],['drive',270]])],{cutoffIso:'2026-09-21T05:30:00Z'}).incomplete,false);
  assert.equal(analyzeCardBreaks([day([['rest',60],['drive',270]])],{cutoffIso:'2026-09-21T06:00:00Z'}).incomplete,true);
 });
+
+const crew=(parts)=>{const d=day(parts);for(const s of d.segments) if(s.kind==='passenger'){s.kind='availability';s.crewPassenger=true;}return d;};
+const verdict=(parts)=>analyzeCardBreaks([crew(parts)]).findings.map(f=>[f.status,f.minimumExcessMinutes,f.excessMinutes]);
+test('crew: 45 min as passenger may be the break; less, or ordinary availability, is not',()=>{
+ assert.deepEqual(verdict([['drive',240],['passenger',60],['drive',120]]),[['review',0,90]]);
+ assert.deepEqual(verdict([['drive',240],['passenger',45],['drive',31]]),[['review',0,1]]);
+ assert.deepEqual(verdict([['drive',240],['passenger',44],['drive',31]]),[['exceedance',1,1]]);
+ assert.deepEqual(verdict([['drive',240],['availability',60],['drive',120]]),[['exceedance',90,90]]);
+});
+test('an exceedance that remains under every reading stays certain and shows the smaller amount too',()=>{
+ assert.deepEqual(verdict([['drive',240],['passenger',60],['drive',280]]),[['exceedance',10,250]]);
+ assert.deepEqual(verdict([['drive',277],['passenger',60],['drive',10]]),[['exceedance',7,17]]);
+});
+test('25 + 20 min stays an exceedance: only the standard truck split is recognised',()=>{
+ assert.deepEqual(verdict([['drive',180],['rest',25],['drive',60],['rest',20],['drive',120]]),[['exceedance',90,90]]);
+});
+test('unreadable or lost card records make the screening incomplete',()=>{
+ const full=day([['rest',1440]]);
+ assert.equal(analyzeCardBreaks([full]).incomplete,false);
+ assert.equal(analyzeCardBreaks([full],{recordsMissing:true}).incomplete,true);
+});

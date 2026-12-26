@@ -4,6 +4,7 @@ export type AppV2ParserCardSegment = Readonly<{
   startMinute: number;
   endMinute: number;
   cardStatus?: "inserted" | "not-inserted" | null;
+  crewPassenger?: boolean;
   label?: string | null;
 }>;
 
@@ -23,4 +24,6 @@ export declare function normalizeParserCardResult(input?: Readonly<{
   attentionTitle?: string | null;
   attentionBody?: string | null;
   days?: readonly AppV2ParserCardDay[];
+  unreadableDates?: readonly string[];
+  recordsLost?: boolean;
 }>, options?: Readonly<{ capturedAtIso?: string }>): Readonly<Record<string, unknown>> | null;
