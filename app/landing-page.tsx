@@ -62,7 +62,7 @@ const copy = {
       "Uspešno očitavanje na jednom modelu ne znači da rade svi. Drugi tahografi i iPhone/Safari nisu potvrđeni za ovu putanju. Dostupna je osnovna provera pauza po standardnom pravilu 4 h 30 min. To nije potpuna analiza prekršaja niti provera DDD potpisa.",
     privacy: "Podaci i privatnost",
     privacyText:
-      "Kartična istorija se obrađuje i čuva lokalno. Ograničena tehnička telemetrija služi dijagnostici; ne sadrži ime vozača, sadržaj kartice ili lokaciju. Detalji su u politici privatnosti.",
+      "Kartična istorija se obrađuje i čuva lokalno. Ograničena tehnička telemetrija šalje se samo uz tvoju dozvolu i služi dijagnostici; ne sadrži ime vozača, sadržaj kartice ili lokaciju. Detalji su u politici privatnosti.",
     beta: "Beta koju proveravamo zajedno",
     betaText:
       "Pristup za sve, bez prijave, potvrde mejla, kupovine i vremenskog ograničenja tokom otvorene bete. Vremena proveri na zvaničnom tahografu.",
@@ -116,7 +116,7 @@ const copy = {
       "A proven download does not establish support for every model. Other tachographs and iPhone/Safari are not confirmed for this path. A basic driving-break check under the standard 4 h 30 min rule is available. It is not a full infringement analysis or DDD signature verification.",
     privacy: "Data and privacy",
     privacyText:
-      "Card history is processed and stored locally. Limited technical telemetry supports diagnostics; it excludes driver names, raw card data and location. See the privacy policy for details.",
+      "Card history is processed and stored locally. Limited technical telemetry is sent only with your permission and supports diagnostics; it excludes driver names, raw card data and location. See the privacy policy for details.",
     beta: "A beta we validate together",
     betaText:
       "Access for everyone, without sign-in, email confirmation, purchase or a time limit during the open beta. Cross-check times on the official tachograph.",
@@ -170,7 +170,7 @@ const copy = {
       "Ein bestätigter Download belegt nicht die Unterstützung aller Modelle. Andere Tachographen und iPhone/Safari sind für diesen Weg nicht bestätigt. Eine grundlegende Lenkpausenprüfung nach der Standardregel von 4 Std. 30 Min. ist verfügbar. Dies ist keine vollständige Verstoßanalyse oder DDD-Signaturprüfung.",
     privacy: "Daten und Datenschutz",
     privacyText:
-      "Kartenverlauf wird lokal verarbeitet und gespeichert. Begrenzte technische Telemetrie dient der Diagnose; Fahrername, rohe Kartendaten und Standort sind ausgeschlossen. Einzelheiten in der Datenschutzerklärung.",
+      "Kartenverlauf wird lokal verarbeitet und gespeichert. Begrenzte technische Telemetrie wird nur mit deiner Zustimmung gesendet und dient der Diagnose; Fahrername, rohe Kartendaten und Standort sind ausgeschlossen. Einzelheiten in der Datenschutzerklärung.",
     beta: "Eine Beta, die wir gemeinsam prüfen",
     betaText:
       "Zugang für alle, ohne Anmeldung, E-Mail-Bestätigung, Kauf oder Zeitlimit während der offenen Beta. Zeiten am offiziellen Tachographen prüfen.",

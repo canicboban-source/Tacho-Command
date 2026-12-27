@@ -3,10 +3,11 @@ import fs from "node:fs";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { classifyTachographModel, parseTechnicalDetails, sanitizeTechnicalDetails, TRANSFER_STEPS, transportTechnicalDetails } from "../lib/technical-details.js";
-import { diagnosticsNoticeCopy } from "../lib/diagnostics-notice-copy.js";
+import { readDiagnosticsConsent, writeDiagnosticsConsent } from "../lib/diagnostics-consent.js";
+import { diagnosticsConsentCopy } from "../lib/diagnostics-consent-copy.js";
 import { createAppV2CardTelemetry } from "../lib/app-v2-card-telemetry.js";
 import { sanitizeTechnicalTelemetryBatch } from "../lib/technical-telemetry.js";
-import { clearReadMarker, flushQueuedTechnicalTelemetry, recoverReadMarker, removeRetiredPhoneDetails, saveReadMarker } from "../lib/technical-telemetry-client.js";
+import { clearReadMarker, dropReportsWithoutConsent, flushQueuedTechnicalTelemetry, postTechnicalTelemetry, recoverReadMarker, saveReadMarker } from "../lib/technical-telemetry-client.js";
 import { summarizeTechnicalAttempts } from "../lib/admin-card-attempts.js";
 import { dailyCardResults, describeCountries, explainAttempt, stepLabel, summarizeCardHealth } from "../lib/admin-attempt-insight.js";
 import { readRequestCountry, withRequestCountry } from "../lib/request-country.js";
@@ -109,18 +110,40 @@ test("a page closed during the read leaves its own explanation instead of an unk
   assert.match(explainAttempt(attempt).join(" "), /Stranica je zatvorena/);
 });
 
-test("phone details from an older version are removed from waiting and stored reports", async () => {
-  const key = "tachocommand.technical-telemetry-pending.v1";
-  const storage = memoryStorage();
+test("without permission nothing is sent or kept on the phone, not even the basic report", async () => {
+  const pendingKey = "tachocommand.technical-telemetry-pending.v1";
   const [event] = (await stoppedRead()).at(-1).slice(-1);
-  const old = { ...event, details: { ...event.details, phoneModel: "SM-S911B", androidVersion: "15", batteryPercent: 20, daysRead: 235 } };
+  let calls = 0;
+  const fetchImpl = async () => { calls += 1; return Response.json({ status: "accepted", accepted: 1 }, { status: 202 }); };
+  const storage = memoryStorage();
+  // Left behind by an older version that did not ask.
   storage.setItem("tachocommand.extended-diagnostics.v2", "granted");
-  storage.setItem(key, JSON.stringify([{ id: "a-1", savedAt: Date.now(), event: old }]));
-  removeRetiredPhoneDetails(storage);
+  storage.setItem(pendingKey, JSON.stringify([{ id: "a-1", savedAt: Date.now(), event }]));
+  assert.equal(readDiagnosticsConsent(storage), null);
+  for (const answer of [null, "declined"]) {
+    if (answer) assert.equal(writeDiagnosticsConsent(false, storage), answer);
+    assert.equal(await flushQueuedTechnicalTelemetry({ storage, fetchImpl }), 0);
+    dropReportsWithoutConsent(storage);
+    assert.equal((await postTechnicalTelemetry([event], { storage, fetchImpl })).status, "not_consented");
+    saveReadMarker(event, storage);
+    assert.equal(recoverReadMarker(storage), false);
+    assert.equal(storage.getItem(pendingKey), null);
+  }
   assert.equal(storage.getItem("tachocommand.extended-diagnostics.v2"), null);
-  for (const field of PHONE_FIELDS) assert.equal(storage.getItem(key).includes(field), false, field);
-  assert.match(storage.getItem(key), /ackRequested/);
-  assert.equal(parseTechnicalDetails(JSON.stringify(old.details)).phoneModel, undefined);
+  assert.equal((await postTechnicalTelemetry([event], { storage: null, fetchImpl })).status, "not_consented");
+  assert.equal(calls, 0);
+
+  assert.equal(writeDiagnosticsConsent(true, storage), "granted");
+  assert.equal((await postTechnicalTelemetry([event], { storage, fetchImpl })).status, "accepted"); assert.equal(calls, 1);
+  await postTechnicalTelemetry([event], { storage, fetchImpl: async () => { throw new Error("offline"); } });
+  assert.match(storage.getItem(pendingKey), /ackRequested/);
+  writeDiagnosticsConsent(false, storage); dropReportsWithoutConsent(storage);
+  assert.equal(storage.getItem(pendingKey), null, "a withdrawn permission also removes unsent reports");
+  assert.equal(writeDiagnosticsConsent(true, { getItem: () => null, setItem() { throw new Error("blocked"); } }), null);
+});
+
+test("phone details in stored reports from older versions are not shown", () => {
+  assert.deepEqual(parseTechnicalDetails(JSON.stringify({ connected: true, phoneModel: "SM-S911B", batteryPercent: 20, daysRead: 235 })), { connected: true });
 });
 
 test("the report keeps the last Bluetooth steps and shows when the transfer slowed down", async () => {
@@ -186,9 +209,10 @@ test("health numbers do not count cancelled or running reads as failures", () =>
   assert.deepEqual([today.complete, today.stopped, today.other], [1, 2, 2]);
 });
 
-test("the notice and the privacy text exist in every supported language", () => {
+test("the question and the privacy text exist in every supported language", () => {
   for (const locale of Object.keys(legalCopy)) {
-    assert.equal(diagnosticsNoticeCopy[locale].length, 3, locale);
+    assert.equal(Object.values(diagnosticsConsentCopy[locale]).filter(Boolean).length, 9, locale);
+    assert.ok(JSON.stringify(legalCopy[locale].privacy).includes(diagnosticsConsentCopy[locale].yes), locale);
     const text = JSON.stringify(legalCopy[locale].privacy);
     assert.match(text, /Cloudflare/); assert.match(text, /GPS/); assert.match(text, /TC/); assert.match(text, /VDO DTCO/);
   }
@@ -206,6 +230,7 @@ test("the report tells a transfer closed by the tachograph from a lost link", ()
 
 test("a killed page still reports the exact last packet on the next visit, a finished read does not", async () => {
   const storage = memoryStorage(); const sent = [];
+  writeDiagnosticsConsent(true, storage);
   const make = () => createAppV2CardTelemetry({ cryptoImpl, documentImpl: null, postTelemetry: async () => ({ status: "accepted" }),
     attemptInVisit: 2, previousAttempt: "TC-AAAAAA", marker: { save: (event) => saveReadMarker(event, storage), clear: () => clearReadMarker(storage) } });
   const killed = make();

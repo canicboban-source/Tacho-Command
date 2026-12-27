@@ -68,6 +68,7 @@ const telemetryStatusLabel = (status: string, accepted: number) => {
   if (status === "storage_unavailable") return "baza nije dostupna";
   if (status === "network_unavailable") return "mreža nije dostupna";
   if (status === "no_valid_events") return "nema validnih događaja";
+  if (status === "not_consented") return "isključeno, nije poslato";
   return "odbijeno";
 };
 

@@ -25,7 +25,8 @@ import { runAppV2FieldLiveRead } from "../../lib/app-v2-field-live-adapter.js";
 import { phoneTimeZone, projectCardTimelineForPhone } from "../../lib/app-v2-phone-timeline.js";
 import { MAX_CARD_FILE_BYTES, readCardFile } from "../../lib/app-v2-card-file.js";
 import { calendarCardPeriod } from "../../lib/card-period.js";
-import DiagnosticsNotice from "./diagnostics-notice";
+import { readDiagnosticsConsent } from "../../lib/diagnostics-consent.js";
+import DiagnosticsQuestion from "./diagnostics-question";
 import styles from "./app-v2.module.css";
 
 type RestoreState = "checking" | "restored" | "empty" | "invalid";
@@ -370,6 +371,9 @@ export default function AppV2Client() {
     }
   };
 
+  // A support code is useful only when its report is really sent.
+  const showSupportCode = (code: string | null) => setCardAttemptCode(readDiagnosticsConsent() === "granted" ? code : null);
+
   const runCardRead = async () => {
     if (cardSession.busy || cardReadBusyRef.current || liveOpeningRef.current) return;
     trackGa4("card_read_start");
@@ -379,7 +383,7 @@ export default function AppV2Client() {
     const telemetry = createAppV2CardTelemetry({ preparing: true, screenLock: () => screenLockRef.current,
       attemptInVisit: attemptsInVisitRef.current, previousAttempt: previousAttemptRef.current, deviceName: transport?.deviceLabel ?? null });
     previousAttemptRef.current = telemetry?.attemptCode ?? null;
-    setCardAttemptCode(telemetry?.attemptCode ?? null);
+    showSupportCode(telemetry?.attemptCode ?? null);
     if (!transport || transport.isConnected?.() === false) {
       trackGa4("card_read_error");
       telemetry?.preparationStage("live_validation");
@@ -439,7 +443,7 @@ export default function AppV2Client() {
         transportOptions: { device: selectedCardDevice, disconnectOnFinish: true, signal: controller.signal },
         onDiagnostic: diagnostic => { if (current()) setCardDiagnostic(Object.freeze({ ...diagnostic, handoff })); },
         onProgress: progress => { if (current()) setCardReadProgress(progress); },
-        onTelemetryAttempt: code => { if (current()) setCardAttemptCode(code); },
+        onTelemetryAttempt: code => { if (current()) showSupportCode(code); },
       });
       trackGa4(controller.signal.aborted ? "card_read_cancelled" : (result.status === "accepted" || result.status === "accepted_unsaved") && result.session?.currentCard ? "card_read_success" : "card_read_error");
       if (!mountedRef.current || generationRef.current !== generation) return;
@@ -497,7 +501,7 @@ export default function AppV2Client() {
   return (
     <div className={styles.stage}>
       <aside className={styles.betaNotice} lang={locale} aria-label={openBetaCopy[locale].title}><details><summary>{openBetaCopy[locale].title}</summary><p>{openBetaCopy[locale].intro}</p></details></aside>
-      <DiagnosticsNotice locale={locale} />
+      <DiagnosticsQuestion locale={locale} />
       <section className={styles.instrumentFrame} aria-label="TachoCommand premium instrument">
         <FieldProvenPremiumUi
           state={state}

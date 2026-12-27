@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
-import { flushQueuedTechnicalTelemetry, recoverReadMarker, removeRetiredPhoneDetails } from "../lib/technical-telemetry-client.js";
+import { dropReportsWithoutConsent, flushQueuedTechnicalTelemetry, recoverReadMarker } from "../lib/technical-telemetry-client.js";
 const SERVICE_WORKER_URL = "/sw.js?v=2026-09-30-transfer-indicator-1";
 export default function ServiceWorkerRegister() {
   const [waiting, setWaiting] = useState<ServiceWorker | null>(null);
@@ -32,8 +32,8 @@ export default function ServiceWorkerRegister() {
       })
       .catch(() => {});
     const flush = () => { void flushQueuedTechnicalTelemetry(); };
+    dropReportsWithoutConsent();
     recoverReadMarker();
-    removeRetiredPhoneDetails();
     flush();
     window.addEventListener("online", flush);
     const visible = () => {

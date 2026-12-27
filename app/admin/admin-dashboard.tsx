@@ -305,7 +305,7 @@ export default function AdminDashboard() {
         </div>
         <p className={styles.meta}>
           Stanje od {formatTime(overview.generatedAt)}. Poslednji tehnički signal: {formatTime(overview.technical.lastEventAt)}.
-          {" "}Očitavanja sa probne adrese se ne beleže i ne mogu da se pojave ovde.
+          {" "}Vide se samo očitavanja vozača koji su uključili izveštaje o greškama. Očitavanja sa probne adrese se ne beleže.
         </p>
         {refreshFailed ? <p className={styles.error} role="alert">Osvežavanje nije uspelo. Prikazani su prethodni podaci.</p> : null}
         {overview.technical.attempts > attempts.length ? (
@@ -453,7 +453,7 @@ export default function AdminDashboard() {
             <div><span>Pokušaj čitanja kartice</span><strong>{formatNumber(health.total)}</strong></div>
             <div><span>Uspešno pročitana kartica</span><strong>{formatNumber(health.complete)}</strong></div>
           </div>
-          <p className={styles.meta}>Jedna poseta nije isto što i jedna osoba.</p>
+          <p className={styles.meta}>Jedna poseta nije isto što i jedna osoba. Posete se broje svima, a čitanja samo onima koji su uključili izveštaje, pa se ova dva broja ne mogu porediti.</p>
         </article>
 
         <article className={styles.panel + " " + styles.wide}>
