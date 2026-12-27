@@ -24,6 +24,9 @@ import { createAppV2CardTelemetry } from "../../lib/app-v2-card-telemetry.js";
 import { runAppV2FieldLiveRead } from "../../lib/app-v2-field-live-adapter.js";
 import { phoneTimeZone, projectCardTimelineForPhone } from "../../lib/app-v2-phone-timeline.js";
 import { calendarCardPeriod } from "../../lib/card-period.js";
+import { collectPhoneDetails, readExtendedDiagnosticsConsent, writeExtendedDiagnosticsConsent } from "../../lib/extended-diagnostics.js";
+import { removeConsentedDetailsFromQueue } from "../../lib/technical-telemetry-client.js";
+import ExtendedDiagnosticsConsent from "./extended-diagnostics-consent";
 import styles from "./app-v2.module.css";
 
 type RestoreState = "checking" | "restored" | "empty" | "invalid";
@@ -124,6 +127,29 @@ export default function AppV2Client() {
   const liveRefreshTimerRef = useRef<number | null>(null);
   const udsMonitorBusyRef = useRef(false);
   const cardReadBusyRef = useRef(false);
+  const [extendedGranted, setExtendedGranted] = useState(false);
+  const extendedGrantedRef = useRef(false);
+  const phoneDetailsRef = useRef<Readonly<Record<string, unknown>>>({});
+
+  const applyExtendedConsent = (granted: boolean) => {
+    extendedGrantedRef.current = granted;
+    setExtendedGranted(granted);
+    if (!granted) { phoneDetailsRef.current = {}; return; }
+    void collectPhoneDetails().then((details) => {
+      if (extendedGrantedRef.current) phoneDetailsRef.current = details ?? {};
+    });
+  };
+  const changeExtendedConsent = (wanted: boolean) => {
+    const granted = writeExtendedDiagnosticsConsent(wanted);
+    applyExtendedConsent(granted);
+    if (!granted) removeConsentedDetailsFromQueue();
+    return granted;
+  };
+  const extendedDetails = () => extendedGrantedRef.current ? phoneDetailsRef.current : null;
+
+  useEffect(() => {
+    queueMicrotask(() => { if (readExtendedDiagnosticsConsent()) applyExtendedConsent(true); });
+  }, []);
 
   useEffect(() => {
     queueMicrotask(() => setDiagnosticsEnabled(new URLSearchParams(window.location.search).get("diagnostics") === "1"));
@@ -323,6 +349,7 @@ export default function AppV2Client() {
       const result = await runAppV2LiveAttemptWithTelemetry({
         openTransport: (onStage) => openBrowserAppV2FieldTransport({ onStage, showAllDevices, signal: controller.signal }),
         keepTransportOpen: true,
+        extendedDetails,
       });
       if (!mountedRef.current || generationRef.current !== generation || controller.signal.aborted) {
         try { await (result.transport as PersistentLiveTransport | undefined)?.close(); } catch {}
@@ -361,9 +388,9 @@ export default function AppV2Client() {
   const runCardRead = async () => {
     if (cardSession.busy || cardReadBusyRef.current || liveOpeningRef.current) return;
     trackGa4("card_read_start");
-    const telemetry = createAppV2CardTelemetry({ preparing: true });
-    setCardAttemptCode(telemetry?.attemptCode ?? null);
     const transport = liveTransportRef.current;
+    const telemetry = createAppV2CardTelemetry({ preparing: true, extendedDetails, deviceName: transport?.deviceLabel ?? null });
+    setCardAttemptCode(telemetry?.attemptCode ?? null);
     if (!transport || transport.isConnected?.() === false) {
       trackGa4("card_read_error");
       telemetry?.preparationStage("live_validation");
@@ -471,6 +498,7 @@ export default function AppV2Client() {
   return (
     <div className={styles.stage}>
       <aside className={styles.betaNotice} lang={locale} aria-label={openBetaCopy[locale].title}><details><summary>{openBetaCopy[locale].title}</summary><p>{openBetaCopy[locale].intro}</p></details></aside>
+      <ExtendedDiagnosticsConsent locale={locale} granted={extendedGranted} onChange={changeExtendedConsent} />
       <section className={styles.instrumentFrame} aria-label="TachoCommand premium instrument">
         <FieldProvenPremiumUi
           state={state}

@@ -28,6 +28,7 @@ const migrationSql3 = fs.readFileSync(
   "utf8",
 );
 const migrationSql5 = fs.readFileSync(new URL("../drizzle/0005_card_diagnostic_stage.sql", import.meta.url), "utf8");
+const migrationSql7 = fs.readFileSync(new URL("../drizzle/0007_technical_event_details.sql", import.meta.url), "utf8");
 const snapshot3 = JSON.parse(
   fs.readFileSync(new URL("../drizzle/meta/0003_snapshot.json", import.meta.url), "utf8"),
 );
@@ -112,7 +113,8 @@ test("schema follows latest snapshot while initial migration stays immutable", (
   const schemaColumns = schemaStorageColumns(schemaSource);
   const snapshotColumns = Object.keys(snapshot3.tables.technical_telemetry_events.columns);
 
-  assert.deepEqual(schemaColumns, ["id", "event_sequence", ...latestColumns.slice(1, 11), "stage", "last_confirmed_stage", ...latestColumns.slice(11)]);
+  assert.deepEqual(schemaColumns, ["id", "event_sequence", ...latestColumns.slice(1, 11), "stage", "last_confirmed_stage", ...latestColumns.slice(11, 13), "details", ...latestColumns.slice(13)]);
+  assert.match(migrationSql7, /ADD COLUMN details TEXT/);
   assert.deepEqual(snapshotColumns, latestColumns);
   assert.match(migrationSql5, /ADD COLUMN stage TEXT/);
   assert.match(migrationSql5, /ADD COLUMN last_confirmed_stage TEXT/);

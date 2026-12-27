@@ -19,6 +19,7 @@ export const technicalTelemetryEvents = sqliteTable(
     lastConfirmedStage: text("last_confirmed_stage"),
     packetCount: integer("packet_count"),
     byteCount: integer("byte_count"),
+    details: text("details"),
     createdAt: integer("created_at").notNull(),
   },
   (table) => [
@@ -39,6 +40,7 @@ export const productAnalyticsEvents = sqliteTable(
     surface: text("surface").notNull(),
     locale: text("locale").notNull(),
     source: text("source").notNull(),
+    country: text("country"),
     createdAt: integer("created_at").notNull(),
   },
   (table) => [

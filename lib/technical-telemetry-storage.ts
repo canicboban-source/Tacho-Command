@@ -19,7 +19,8 @@ export async function storeTechnicalTelemetry(
     did: event.did, durationMs: event.durationMs, nrc: event.nrc,
     deviceFamily: event.deviceFamily, errorCode: event.errorCode,
     stage: event.stage, lastConfirmedStage: event.lastConfirmedStage,
-    packetCount: event.packetCount, byteCount: event.byteCount, createdAt,
+    packetCount: event.packetCount, byteCount: event.byteCount,
+    details: event.details ? JSON.stringify(event.details) : null, createdAt,
   }).onConflictDoNothing({ target: [technicalTelemetryEvents.sessionId, technicalTelemetryEvents.sequence] }));
   const [first, ...rest] = statements;
   if (!first) return;

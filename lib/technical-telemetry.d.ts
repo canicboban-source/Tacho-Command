@@ -1,3 +1,5 @@
+import type { TechnicalDetails } from "./technical-details.js";
+
 export type TechnicalTelemetryEventName =
   | "connect_start"
   | "gatt_connected"
@@ -62,6 +64,7 @@ export type TechnicalTelemetrySanitizedEvent = Readonly<{
   lastConfirmedStage: string | null;
   packetCount: number | null;
   byteCount: number | null;
+  details?: TechnicalDetails;
 }>;
 
 export const TECHNICAL_TELEMETRY_SCHEMA: "tc-tech-v1";

@@ -16,3 +16,4 @@ export function postTechnicalTelemetry(
 ): Promise<TechnicalTelemetryPostResult>;
 
 export function flushQueuedTechnicalTelemetry(options?: { storage?: Storage | null; fetchImpl?: typeof fetch }): Promise<number>;
+export function removeConsentedDetailsFromQueue(storage?: Storage | null): void;
