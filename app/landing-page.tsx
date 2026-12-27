@@ -12,6 +12,7 @@ import { landingHelpCopy } from "../lib/landing-help-copy.js";
 import { landingProductCopy } from "../lib/landing-product-copy.js";
 import { formatTachoCommandVersionLine } from "../lib/product-version.js";
 import { openBetaCopy } from "../lib/open-beta-copy.js";
+import { connectVideoCopy } from "../lib/connect-video-copy.js";
 import { extraLandingCopy } from "../lib/landing-extra-copy.js";
 export type Locale = "sr" | "en" | "de" | "ru" | "bg" | "ro" | "hu";
 const copy = {
@@ -377,11 +378,19 @@ export default function LandingPage({
       </section>
       <section className="tcx-section tcx-guide" id="connect">
         <h2>{t.how}</h2>
-        <ol>
-          {t.steps.map((step) => (
-            <li key={step}>{step}</li>
-          ))}
-        </ol>
+        <div className="tcx-guide-start">
+          <figure className="tcx-field-media tcx-guide-video">
+            <video controls playsInline preload="none" width="720" height="1280" poster="/connect-guide-en.webp" aria-label={connectVideoCopy[locale].title}>
+              <source src="/connect-guide-en.mp4" type="video/mp4" />
+            </video>
+            <figcaption><strong>{connectVideoCopy[locale].title}</strong><br />{connectVideoCopy[locale].caption}</figcaption>
+          </figure>
+          <ol>
+            {t.steps.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+        </div>
         <details>
           <summary>{t.pair}</summary>
           <ol>
