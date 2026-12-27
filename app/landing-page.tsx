@@ -27,7 +27,7 @@ const copy = {
     features: [
       [
         "Očitaj karticu",
-        "Provereni tok za VDO DTCO 4.1 i 4.1a, karticu u slotu 1 i Android Chrome.",
+        "Provereni tok za VDO DTCO 4.0, 4.1 i 4.1a, karticu u slotu 1 i Android Chrome.",
       ],
       [
         "Pregledaj dane",
@@ -44,21 +44,21 @@ const copy = {
       "Uključi ITS podatke i upari telefon sa tahografom. Uporedi PIN na oba uređaja pre potvrde.",
       "Otvori aplikaciju, poveži tahograf, zatim pokreni očitavanje kartice. Sačekaj potvrdu da su podaci obrađeni i sačuvani.",
     ],
-    pair: "VDO DTCO 4.1a — prvo uparivanje",
+    pair: "VDO DTCO 4.0 / 4.1 — prvo uparivanje",
     pairSteps: [
       "Sa normalnog ekrana: pritisni OK, strelicu dole dva puta, izaberi VOZAČ 1 i pritisni OK.",
       "Za ITS: strelicu dole dva puta, PODEŠAVANJA, OK, ITS PODACI, OK, pa potvrdi OK.",
       "Vrati se na normalni ekran. OK, strelica dole dva puta, VOZAČ 1, OK; strelica dole tri puta, BLUETOOTH, OK, PAIRING.",
       "Pritisni OK na PAIRING. Kada tahograf zatraži povezivanje, u Android Bluetooth podešavanjima izaberi DTCO.",
-      "Proveri da je šestocifreni PIN isti na oba ekrana. Potvrdi na telefonu; na DTCO 4.1a izaberi Ja strelicom dole i potvrdi OK.",
+      "Proveri da je šestocifreni PIN isti na oba ekrana. Potvrdi na telefonu; na tahografu izaberi Ja strelicom dole i potvrdi OK.",
       "Tek nakon uspešnog uparivanja otvori TachoCommand i izaberi uređaj u prozoru koji otvori Chrome.",
     ],
     pairNote:
-      "Nazivi menija zavise od jezika uređaja. Ovi koraci su za potvrđeni 4.1a; druge verzije zahtevaju proveru.",
+      "Nazivi menija zavise od jezika uređaja. Meni je isti na DTCO 4.0 i 4.1; druge verzije zahtevaju proveru.",
     trouble:
       "Ako uređaj nije vidljiv, proveri Bluetooth, dozvolu „Uređaji u blizini”, ITS podatke i da li je kartica u slotu 1. Ne briši postojeće uparivanje kao prvi korak.",
     trust: "Jasno šta je potvrđeno",
-    tested: "FIELD PROVEN · VDO DTCO 4.1 / 4.1a · Android Chrome · Slot 1",
+    tested: "FIELD PROVEN · VDO DTCO 4.0 / 4.1 / 4.1a · Android Chrome · Slot 1",
     scope:
       "Uspešno očitavanje na jednom modelu ne znači da rade svi. Drugi tahografi i iPhone/Safari nisu potvrđeni za ovu putanju. Dostupna je osnovna provera pauza po standardnom pravilu 4 h 30 min. To nije potpuna analiza prekršaja niti provera DDD potpisa.",
     privacy: "Podaci i privatnost",
@@ -81,7 +81,7 @@ const copy = {
     features: [
       [
         "Read your card",
-        "Field-proven flow for VDO DTCO 4.1a, driver card in slot 1 and Android Chrome.",
+        "Field-proven flow for VDO DTCO 4.0, 4.1 and 4.1a, driver card in slot 1 and Android Chrome.",
       ],
       [
         "Review your days",
@@ -98,21 +98,21 @@ const copy = {
       "Enable ITS data and pair the phone. Compare the PIN on both devices before confirming.",
       "Open the app, connect the tachograph, then read the card. Wait until processing and saving are confirmed.",
     ],
-    pair: "VDO DTCO 4.1a — first pairing",
+    pair: "VDO DTCO 4.0 / 4.1 — first pairing",
     pairSteps: [
       "From the normal display: press OK, down twice, select DRIVER 1 and press OK.",
       "For ITS: down twice, SETTINGS, OK, ITS DATA, OK, then confirm OK.",
       "Return to the normal display. OK, down twice, DRIVER 1, OK; down three times, BLUETOOTH, OK, PAIRING.",
       "Press OK on PAIRING. When the tachograph asks you to connect, select DTCO in Android Bluetooth settings.",
-      "Compare the six-digit PIN on both screens. Confirm on the phone; on DTCO 4.1a select Yes with down and confirm OK.",
+      "Compare the six-digit PIN on both screens. Confirm on the phone; on the tachograph select Yes with down and confirm OK.",
       "After successful pairing, open TachoCommand and choose the device in the browser dialog.",
     ],
     pairNote:
-      "Menu names depend on device language. These steps cover the verified 4.1a; other versions require testing.",
+      "Menu names depend on device language. The menu is the same on DTCO 4.0 and 4.1; other versions require testing.",
     trouble:
       "If the device is missing, check Bluetooth, Nearby devices permission, ITS and the card slot. Do not delete existing pairing as the first step.",
     trust: "Clear about what is proven",
-    tested: "FIELD PROVEN · VDO DTCO 4.1 / 4.1a · Android Chrome · Slot 1",
+    tested: "FIELD PROVEN · VDO DTCO 4.0 / 4.1 / 4.1a · Android Chrome · Slot 1",
     scope:
       "A proven download does not establish support for every model. Other tachographs and iPhone/Safari are not confirmed for this path. A basic driving-break check under the standard 4 h 30 min rule is available. It is not a full infringement analysis or DDD signature verification.",
     privacy: "Data and privacy",
@@ -135,7 +135,7 @@ const copy = {
     features: [
       [
         "Karte auslesen",
-        "Im Feld bestätigter Ablauf für VDO DTCO 4.1a, Fahrerkarte in Slot 1 und Android Chrome.",
+        "Im Feld bestätigter Ablauf für VDO DTCO 4.0, 4.1 und 4.1a, Fahrerkarte in Slot 1 und Android Chrome.",
       ],
       [
         "Tage ansehen",
@@ -152,21 +152,21 @@ const copy = {
       "ITS-Daten aktivieren und Telefon koppeln. PIN auf beiden Geräten vor dem Bestätigen vergleichen.",
       "App öffnen, Tachograph verbinden und Karte auslesen. Auf die Bestätigung der Verarbeitung und Speicherung warten.",
     ],
-    pair: "VDO DTCO 4.1a — erste Kopplung",
+    pair: "VDO DTCO 4.0 / 4.1 — erste Kopplung",
     pairSteps: [
       "In der Standardanzeige: OK drücken, zweimal nach unten, FAHRER 1 auswählen und OK drücken.",
       "Für ITS: zweimal nach unten, EINSTELLUNGEN, OK, ITS-DATEN, OK, dann mit OK bestätigen.",
       "Zur Standardanzeige zurück. OK, zweimal nach unten, FAHRER 1, OK; dreimal nach unten, BLUETOOTH, OK, KOPPELUNG.",
       "Bei KOPPELUNG OK drücken. Wenn Bitte verbinden erscheint, DTCO in den Android-Bluetooth-Einstellungen auswählen.",
-      "Sechsstellige PIN auf beiden Anzeigen vergleichen. Am Telefon bestätigen; am DTCO 4.1a mit Pfeil nach unten Ja wählen und OK drücken.",
+      "Sechsstellige PIN auf beiden Anzeigen vergleichen. Am Telefon bestätigen; am Tachographen mit Pfeil nach unten Ja wählen und OK drücken.",
       "Erst nach erfolgreicher Kopplung TachoCommand öffnen und das Gerät im Browserdialog auswählen.",
     ],
     pairNote:
-      "Menünamen hängen von der Gerätesprache ab. Die Schritte gelten für den bestätigten 4.1a; andere Versionen müssen getestet werden.",
+      "Menünamen hängen von der Gerätesprache ab. Das Menü ist bei DTCO 4.0 und 4.1 gleich; andere Versionen müssen getestet werden.",
     trouble:
       "Gerät fehlt? Bluetooth, Berechtigung für Geräte in der Nähe, ITS und Kartenslot prüfen. Bestehende Kopplung nicht als ersten Schritt löschen.",
     trust: "Klar benennen, was bestätigt ist",
-    tested: "IM FELD BESTÄTIGT · VDO DTCO 4.1 / 4.1a · Android Chrome · Slot 1",
+    tested: "IM FELD BESTÄTIGT · VDO DTCO 4.0 / 4.1 / 4.1a · Android Chrome · Slot 1",
     scope:
       "Ein bestätigter Download belegt nicht die Unterstützung aller Modelle. Andere Tachographen und iPhone/Safari sind für diesen Weg nicht bestätigt. Eine grundlegende Lenkpausenprüfung nach der Standardregel von 4 Std. 30 Min. ist verfügbar. Dies ist keine vollständige Verstoßanalyse oder DDD-Signaturprüfung.",
     privacy: "Daten und Datenschutz",
@@ -201,13 +201,13 @@ export default function LandingPage({
     }
   }, [initialLocale, canonicalLocaleRoute, router]);
   const visual = {
-    hu: {"label": "VEZETŐKNEK KÉSZÜLT", "languages": "7 nyelv az alkalmazásban", "ready": "Készen állsz a következő szünetre?", "proof": "Ellenőrizve: DTCO 4.1 / 4.1a", "device": "Android · Chrome"},
-    ro: {"label": "PENTRU ȘOFERI", "languages": "7 limbi în aplicație", "ready": "Pregătit pentru următoarea pauză?", "proof": "Verificat pe DTCO 4.1 / 4.1a", "device": "Android · Chrome"},
-    bg: {"label": "ЗА ВОДАЧИТЕ", "languages": "7 езика в приложението", "ready": "Готов ли си за следващата почивка?", "proof": "Потвърдено на DTCO 4.1 / 4.1a", "device": "Android · Chrome"},
-    ru: {"label": "ДЛЯ ВОДИТЕЛЕЙ", "languages": "7 языков в приложении", "ready": "Готов к следующему перерыву?", "proof": "Проверено на DTCO 4.1 / 4.1a", "device": "Android · Chrome"},
-    sr: {label:"NAPRAVLJENO ZA VOZAČE", languages:"7 jezika u aplikaciji", ready:"Spreman za sledeću pauzu?", proof:"Potvrđeno na DTCO 4.1 / 4.1a", device:"Android · Chrome"},
-    en: {label:"BUILT FOR DRIVERS", languages:"7 languages in the app", ready:"Ready for your next break?", proof:"Verified on DTCO 4.1 / 4.1a", device:"Android · Chrome"},
-    de: {label:"FÜR FAHRER GEMACHT", languages:"7 Sprachen in der App", ready:"Bereit für die nächste Pause?", proof:"Bestätigt auf DTCO 4.1 / 4.1a", device:"Android · Chrome"},
+    hu: {"label": "VEZETŐKNEK KÉSZÜLT", "languages": "7 nyelv az alkalmazásban", "ready": "Készen állsz a következő szünetre?", "proof": "Ellenőrizve: DTCO 4.0 / 4.1 / 4.1a", "device": "Android · Chrome"},
+    ro: {"label": "PENTRU ȘOFERI", "languages": "7 limbi în aplicație", "ready": "Pregătit pentru următoarea pauză?", "proof": "Verificat pe DTCO 4.0 / 4.1 / 4.1a", "device": "Android · Chrome"},
+    bg: {"label": "ЗА ВОДАЧИТЕ", "languages": "7 езика в приложението", "ready": "Готов ли си за следващата почивка?", "proof": "Потвърдено на DTCO 4.0 / 4.1 / 4.1a", "device": "Android · Chrome"},
+    ru: {"label": "ДЛЯ ВОДИТЕЛЕЙ", "languages": "7 языков в приложении", "ready": "Готов к следующему перерыву?", "proof": "Проверено на DTCO 4.0 / 4.1 / 4.1a", "device": "Android · Chrome"},
+    sr: {label:"NAPRAVLJENO ZA VOZAČE", languages:"7 jezika u aplikaciji", ready:"Spreman za sledeću pauzu?", proof:"Potvrđeno na DTCO 4.0 / 4.1 / 4.1a", device:"Android · Chrome"},
+    en: {label:"BUILT FOR DRIVERS", languages:"7 languages in the app", ready:"Ready for your next break?", proof:"Verified on DTCO 4.0 / 4.1 / 4.1a", device:"Android · Chrome"},
+    de: {label:"FÜR FAHRER GEMACHT", languages:"7 Sprachen in der App", ready:"Bereit für die nächste Pause?", proof:"Bestätigt auf DTCO 4.0 / 4.1 / 4.1a", device:"Android · Chrome"},
   }[locale];
   const fieldProof = {
     hu: {"eyebrow": "VALÓDI KIOLVASÁS · DTCO 4.1", "title": "Megmutatjuk az eredményt.", "body": "Buszon rögzítve: LIVE-adatok és kártyaolvasás 269 csomagig.", "action": "12 másodperc valódi kiolvasás · angol feliratok", "stat": "269 csomag · 67,3 KB · kész", "poster": "/field-proof-en.webp", "video": "/field-proof-en.mp4"},
@@ -318,7 +318,7 @@ export default function LandingPage({
 
           </div>
           <p className="tcx-free-beta">{product.free}</p>
-          <p className="tcx-hero-compatibility"><span aria-hidden="true">✓</span> {visual.device} <span aria-hidden="true">·</span> VDO DTCO 4.1 / 4.1a</p>
+          <p className="tcx-hero-compatibility"><span aria-hidden="true">✓</span> {visual.device} <span aria-hidden="true">·</span> VDO DTCO 4.0 / 4.1 / 4.1a</p>
         </div>
         <figure className="tcx-app-preview">
           <div className="tcx-app-preview-frame">
