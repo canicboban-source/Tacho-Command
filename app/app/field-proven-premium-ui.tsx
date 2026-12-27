@@ -4,6 +4,8 @@ import Link from "next/link";
 import { firstReadCopy } from "../../lib/first-read-copy.js";
 import { localizedLandingHref } from "../../lib/product-locale.js";
 import DayTimeline from "./day-timeline";
+import CardRecords from "./card-records";
+import type { CardRecords as CardRecordLists } from "../../lib/card-records.js";
 import { calendarHistoryRows } from "../../lib/card-history-calendar.js";
 import { diagnosticCopy } from "../../lib/product-diagnostic-copy.js";
 import { formatTachoCommandVersionBadge } from "../../lib/product-version.js";
@@ -36,6 +38,9 @@ type ProductControls = {
   canonicalCard?: Readonly<Record<string, unknown>> | null;
   originalPayload?: Uint8Array | null;
   capturedAtIso?: string | null;
+  fileOpened?: boolean;
+  onOpenFile?: (file: File) => Promise<boolean>;
+  onCloseFile?: () => void;
   persisted?: boolean;
   phase:
     | "idle"
@@ -86,7 +91,7 @@ function clock(value: number | null) {
 function exportCsv(controls: ProductControls) {
   const url = URL.createObjectURL(
     new Blob(
-      [exportUtcCardCsv(controls.canonicalCard ?? null, controls.zone, controls.persisted !== false)],
+      [exportUtcCardCsv(controls.canonicalCard ?? null, controls.zone, controls.persisted !== false && !controls.fileOpened)],
       { type: "text/csv;charset=utf-8" },
     ),
   );
@@ -106,6 +111,7 @@ export default function FieldProvenPremiumUi({
   const unsupported = useSyncExternalStore(subscribeCapability, bluetoothUnavailable, serverBluetoothUnavailable);
   const [tab, setTab] = useState<ProductTab>("live");
   const [selected, setSelected] = useState<string | null>(null);
+  const [fileRejected, setFileRejected] = useState(false);
   const t = copy[c.locale];
   const d = diagnosticCopy[c.locale];
   // Preserve a useful failure report for ordinary users without requiring ?diagnostics=1.
@@ -114,7 +120,7 @@ export default function FieldProvenPremiumUi({
   const first = firstReadCopy[c.locale];
   const showFirstConnection = c.phase === "idle" && !state.live && !state.liveSnapshotAvailable && !c.accepted && !c.savedAvailable && !state.historyDays.length;
   const unsavedTitle = {sr:'Kartica proverena · nije sačuvana',en:'Card verified · not saved',de:'Karte geprüft · nicht gespeichert',ru:'Карта проверена · не сохранена',bg:'Картата е проверена · не е запазена',ro:'Card verificat · nesalvat',hu:'Kártya ellenőrizve · nincs mentve'}[c.locale];
-  const cutoffLabel = {sr:'Podaci do početka očitavanja',en:'Data cutoff: read start',de:'Datenstand: Beginn der Auslesung',ru:'Данные на момент начала считывания',bg:'Данни към началото на прочитането',ro:'Date până la începutul citirii',hu:'Adatok a kiolvasás kezdetéig'}[c.locale];
+  const cutoffLabel = c.fileOpened ? cardOriginalDddCopy[c.locale].cutoff : {sr:'Podaci do početka očitavanja',en:'Data cutoff: read start',de:'Datenstand: Beginn der Auslesung',ru:'Данные на момент начала считывания',bg:'Данни към началото на прочитането',ro:'Date până la începutul citirii',hu:'Adatok a kiolvasás kezdetéig'}[c.locale];
   const unsavedCopy = {
     sr: "Očitavanje je provereno, ali nije sačuvano na telefonu. Izvezite CSV pre zatvaranja aplikacije. Prethodno sačuvana kartica nije zamenjena.",
     en: "The read is verified but not saved on this phone. Export CSV before closing the app. The previously saved card has not been replaced.",
@@ -135,6 +141,7 @@ export default function FieldProvenPremiumUi({
     hu: {"title": "Vezetési szünetek ellenőrzése", "scope": "Általános szabály: 4 óra 30 perc vezetés; 45 perc szünet vagy legalább 15 + 30 perc, ebben a sorrendben. Az eredmények erre a szabályra vonatkoznak. A különleges szabályok, a munkaidő és a napi/heti pihenő nincs ellenőrizve.", "none": "Az ellenőrzés nem talált túllépést. Ez nem zárja ki más szabálysértések lehetőségét.", "gap": "Hiányos vagy bizonytalan időadatok: az előzmények egy része nem ellenőrizhető.", "excess": "Túllépés", "count": "Ellenőrizendő időszakok"},
   }[c.locale];
   const reviewCopy = cardReviewCopy[c.locale];
+  const cardRecords = (c.canonicalCard?.cardRecords as CardRecordLists | undefined) ?? null;
   const dddCopy = cardOriginalDddCopy[c.locale];
   const onlyPossible = analysis.findings.every(f => f.status === "review");
   const unreadableNotice = <>
@@ -145,6 +152,22 @@ export default function FieldProvenPremiumUi({
     c.phase === "card-reading" ||
     c.phase === "card-preparing" ||
     c.phase === "connecting";
+  // No accept filter: Android often greys out .ddd because it does not know the extension.
+  const openFileButton = c.onOpenFile && <>
+    <label className={styles.fileButton} data-disabled={busy || undefined}>
+      {dddCopy.open}
+      <input type="file" disabled={busy} onChange={async (event) => {
+        const input = event.currentTarget, file = input.files?.[0];
+        input.value = "";
+        if (!file) return;
+        const shown = await c.onOpenFile?.(file);
+        setFileRejected(!shown);
+        if (shown) { setSelected(null); setTab("history"); }
+      }} />
+    </label>
+    {fileRejected && <p role="alert">{dddCopy.invalid}</p>}
+    <p>{dddCopy.openNote}</p>
+  </>;
   const activity = {
     DRIVING: t.drive,
     WORK: t.work,
@@ -218,6 +241,10 @@ export default function FieldProvenPremiumUi({
         {c.errorText && (
           <p role="alert">{guidanceFor(classifyLiveError(c.errorText), c.locale) ?? (c.locale === "sr" ? c.errorText : t.error)}</p>
         )}
+        {c.fileOpened && <section className={styles.emptyPanel}>
+          <p>{dddCopy.opened}</p>
+          <button onClick={() => { setSelected(null); setFileRejected(false); c.onCloseFile?.(); }}>{dddCopy.close}</button>
+        </section>}
         {c.savedAvailable && (
           <section className={styles.emptyPanel}>
             <p>{c.persisted === false ? unsavedCopy : t.savedNote}</p>
@@ -239,6 +266,7 @@ export default function FieldProvenPremiumUi({
             <a href={localizedLandingHref(c.locale, "", "#connect")}>{t.help}</a>
           </div>
           <p>{first.help}</p>
+          {openFileButton}
         </section>}
         {!showFirstConnection && <>
         {tab === "live" && (
@@ -425,6 +453,7 @@ export default function FieldProvenPremiumUi({
                     </div>
                   ))}
                 </div>
+                {c.canonicalCard && <CardRecords records={cardRecords} zone={c.zone} locale={c.locale} dateIso={day.dateIso} />}
               </>
             ) : state.historyDays.length ? (
               calendarDays.map(({dateIso, status, day: d}) => d ? (
@@ -469,7 +498,7 @@ export default function FieldProvenPremiumUi({
         {tab === "card" && (
           <div className={styles.screen}>
             <h1>{t.card}</h1>
-            <p>{c.persisted === false ? unsavedCopy : t.savedNote}</p>
+            {!c.fileOpened && <p>{c.persisted === false ? unsavedCopy : t.savedNote}</p>}
             <div className={styles.statusGrid}>
               <section>
                 {t.driver}
@@ -493,6 +522,7 @@ export default function FieldProvenPremiumUi({
             <p>
               {t.zone}: {c.zone}
             </p>
+            {c.canonicalCard && <CardRecords records={cardRecords} zone={c.zone} locale={c.locale} />}
             <button
               disabled={busy || !state.cardReadComplete}
               onClick={() => exportCsv(c)}
@@ -500,15 +530,16 @@ export default function FieldProvenPremiumUi({
               {t.csv}
             </button>
             <p>{t.exportNote}</p>
-            <button
+            {!c.fileOpened && <><button
               disabled={busy || !c.originalPayload}
               onClick={() => saveOriginalDdd(c.originalPayload, c.capturedAtIso)}
             >
               {dddCopy.save}
             </button>
-            <p>{c.originalPayload ? dddCopy.ready : dddCopy.missing}</p>
+            <p>{c.originalPayload ? dddCopy.ready : dddCopy.missing}</p></>}
+            {openFileButton}
             <button
-              disabled={busy || (!state.cardReadComplete && !c.savedAvailable)}
+              disabled={busy || c.fileOpened || (!state.cardReadComplete && !c.savedAvailable)}
               onClick={() => {
                 if (window.confirm(t.confirm)) c.onForget();
               }}
