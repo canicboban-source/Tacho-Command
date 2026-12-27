@@ -50,12 +50,12 @@ Saved canonical activity benefits from the new timeline projection. Card events 
 | History | Available recorded history is retained without an arbitrary 56-record cutoff; missing calendar dates show No data rather than assumed rest or days off. Older- and newer-generation activity lists are combined per day; an unreadable day is reported without rejecting the rest of the card. Day details have timeline, durations and available insertion/removal markers. |
 | Periods | LIVE daily/weekly values and a card-derived previous-calendar-week plus current-week total. Missing dates keep the latter unknown; unknown intervals inside a day also keep the aggregate unconfirmed. |
 | Break screening | Scoped standard 4 h 30 min driving-break check: 45-minute break or ordered 15 + 30-minute split. Crew passenger time of 45 minutes marks an exceedance as possible instead of certain. Not a full infringement engine. |
-| Local data | Explicit saved-card selection, deletion and CSV overview. Failed reads preserve the previous good snapshot; failed persistence is clearly labelled. |
+| Local data | Explicit saved-card selection, deletion, CSV overview and, right after a successful read, the original DDD from the card. Failed reads preserve the previous good snapshot; failed persistence is clearly labelled. |
 | Product | Seven-language landing/app surfaces, installation help and pairing guidance; guide parity and translations need device/native review. |
 | Support | Random attempt codes, restricted technical telemetry, queued delivery and authenticated admin overview. |
 | PWA | Offline shell, explicit updates and exclusion of API/admin responses from caching. Shell availability does not prove every workflow works offline. |
 
-Detailed speed history, LIVE use while driving, payments, signed DDD export and full legal analysis are **not current capabilities**. LIVE closes before card download; automatic LIVE continuation afterward is not implemented.
+Detailed speed history, LIVE use while driving, payments, DDD signature validation and full legal analysis are **not current capabilities**. LIVE closes before card download; automatic LIVE continuation afterward is not implemented.
 
 ## Compatibility and proof
 
@@ -106,7 +106,7 @@ Do not edit, reformat or replace that artifact. Preserve proven protocol command
 - Card identity/history stays local in the browser profile. Shared-phone users must explicitly select/delete saved data; there is no account isolation.
 - Technical telemetry excludes identity, card number, vehicle identity, location, device name, raw bytes and measured tachograph values. Product analytics uses random visit IDs and restricted events; this is not a blanket anonymity claim about hosting logs.
 - Technical-event retention is 60 days; product-event retention is 90 days. Scheduled cleanup exists; actual execution must be checked separately.
-- CSV is a user overview, **not an official signed DDD file**. DDD signature/certificate validation is not implemented.
+- CSV is a user overview, **not an official signed DDD file**. The original DDD is saved exactly as received; the app does not claim official recognition, and reading it in independent software is not yet confirmed. DDD signature/certificate validation is not implemented.
 - Operator identity, privacy/legal review and commercial/payment requirements remain release work, not completed compliance claims.
 
 ## Development and verification
@@ -156,6 +156,7 @@ Use the existing **Cloudflare production deploy** workflow with the full reviewe
 
 | Release | Update date | Changes |
 | --- | --- | --- |
+| 2026.12.27-beta.3 | 2026-12-27 | Card screen can save the original DDD from the card, byte for byte as received, right after a fully successful read. The file stays in page memory only: it is not uploaded, put into telemetry or stored by the app, and is unavailable after a failed or cancelled read and for a restored overview. Golden 0.32c unchanged. |
 | 2026.12.27-beta.2 | 2026-12-27 | Technical reports record whether the screen lock was really held. The admin panel no longer names the screen as a cause without proof, and says when the app stayed on screen for the whole read. Reports add who closed the link, the last tachograph response, stalls, the exact last packet after a killed page and the previous attempt; battery and network state are sent only after a renewed opt-in. |
 | 2026.12.27-beta.1 | 2026-12-27 | Admin panel rebuilt around why card reads stop, and it no longer loses older attempts behind the progress events of newer ones. Technical reports add app version, step timing, Bluetooth state and screen-off or page-closed signals. Phone, Android, browser, tachograph model and day counts are sent only after a separate opt-in. Visits store the country only. Privacy text updated in seven languages. Card parser and Golden 0.32c unchanged. |
 | 2026.12.26-beta.2 | 2026-12-26 | Landing page in all seven languages: history is no longer described as limited to 56 days, the app is described as a personal overview for drivers and as Bluetooth-only, and the outdated history screenshot, search descriptions and duplicated page titles are corrected. App, card parser and Golden 0.32c unchanged. |

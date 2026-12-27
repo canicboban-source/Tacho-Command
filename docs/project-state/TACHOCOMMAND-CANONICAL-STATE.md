@@ -43,7 +43,8 @@ Current wrappers contain bounded setup/write/command waits, cancellation, five-s
 - Periods: previous calendar week plus elapsed current week. Missing dates leave the aggregate unknown; within-day coverage is an open finding.
 - Attention: standard driving-break screening only. No full rest/working-time/special-transport infringement engine or clean compliance verdict.
 - Storage: failed reads retain the last good snapshot; unsaved successful reads remain exportable in memory. Restored identity is hidden until selection. Storage belongs to the browser profile, not separate accounts.
-- CSV: UTC instants, local offsets, elapsed durations and read-start cutoff. No signed DDD export or signature/certificate validation.
+- CSV: UTC instants, local offsets, elapsed durations and read-start cutoff.
+- Original DDD: saved byte for byte from page memory, only after an accepted read; never persisted, uploaded or logged. No signature/certificate validation.
 - Languages: SR/EN/DE/RU/BG/RO/HU landing and app surfaces. Guide parity and native review are separate from dictionary presence.
 - PWA: explicit updates, current-tab communication guard, own-cache cleanup and API/admin/RSC exclusion. Multi-tab/background/installed-upgrade behavior still needs mobile evidence.
 - Support: restricted technical telemetry, offline retry, attempt-code lookup and authenticated admin. Analytics covers selected events, not a complete paid-conversion funnel.

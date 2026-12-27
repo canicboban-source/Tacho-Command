@@ -9,6 +9,7 @@ import { diagnosticCopy } from "../../lib/product-diagnostic-copy.js";
 import { formatTachoCommandVersionBadge } from "../../lib/product-version.js";
 import { appCopy as copy, APP_LANGUAGES, type AppLocale } from "../../lib/product-app-copy.js";
 import { reviewUtcCardBreaks, exportUtcCardCsv } from "../../lib/card-utc-review.js";
+import { cardOriginalDddCopy, saveOriginalDdd } from "../../lib/card-original-ddd.js";
 import { cardReviewCopy } from "../../lib/card-review-copy.js";
 import { liveGuidance, guidanceFor } from "../../lib/live-guidance.js";
 import { classifyLiveError } from "../../lib/live-error.js";
@@ -33,6 +34,8 @@ export type ProductTab = "live" | "periods" | "history" | "attention" | "card";
 type Locale = AppLocale;
 type ProductControls = {
   canonicalCard?: Readonly<Record<string, unknown>> | null;
+  originalPayload?: Uint8Array | null;
+  capturedAtIso?: string | null;
   persisted?: boolean;
   phase:
     | "idle"
@@ -132,6 +135,7 @@ export default function FieldProvenPremiumUi({
     hu: {"title": "Vezetési szünetek ellenőrzése", "scope": "Általános szabály: 4 óra 30 perc vezetés; 45 perc szünet vagy legalább 15 + 30 perc, ebben a sorrendben. Az eredmények erre a szabályra vonatkoznak. A különleges szabályok, a munkaidő és a napi/heti pihenő nincs ellenőrizve.", "none": "Az ellenőrzés nem talált túllépést. Ez nem zárja ki más szabálysértések lehetőségét.", "gap": "Hiányos vagy bizonytalan időadatok: az előzmények egy része nem ellenőrizhető.", "excess": "Túllépés", "count": "Ellenőrizendő időszakok"},
   }[c.locale];
   const reviewCopy = cardReviewCopy[c.locale];
+  const dddCopy = cardOriginalDddCopy[c.locale];
   const onlyPossible = analysis.findings.every(f => f.status === "review");
   const unreadableNotice = <>
     {analysis.unreadableDates.length > 0 && <p>{reviewCopy.unreadable}: {analysis.unreadableDates.join(", ")}</p>}
@@ -496,6 +500,13 @@ export default function FieldProvenPremiumUi({
               {t.csv}
             </button>
             <p>{t.exportNote}</p>
+            <button
+              disabled={busy || !c.originalPayload}
+              onClick={() => saveOriginalDdd(c.originalPayload, c.capturedAtIso)}
+            >
+              {dddCopy.save}
+            </button>
+            <p>{c.originalPayload ? dddCopy.ready : dddCopy.missing}</p>
             <button
               disabled={busy || (!state.cardReadComplete && !c.savedAvailable)}
               onClick={() => {

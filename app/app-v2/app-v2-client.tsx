@@ -112,6 +112,8 @@ export default function AppV2Client() {
   const readAbortRef = useRef<AbortController | null>(null);
   const [restoreState, setRestoreState] = useState<RestoreState>("checking");
   const [cardState, setCardState] = useState<Readonly<Record<string, unknown>> | null>(null);
+  // Original card file of the last successful read. Memory only, never stored.
+  const [originalPayload, setOriginalPayload] = useState<Uint8Array | null>(null);
   const [capturedAtIso, setCapturedAtIso] = useState<string | null>(null);
   const [liveRunState, setLiveRunState] = useState<LiveRunState>("idle");
   const [liveConnected, setLiveConnected] = useState(false);
@@ -416,7 +418,7 @@ export default function AppV2Client() {
     const current = () => mountedRef.current && generationRef.current === generation && !controller.signal.aborted;
     cardReadBusyRef.current = true;
     setCardHandoffPreparing(true);
-    setCardDiagnostic(null); setCardReadProgress(null);
+    setCardDiagnostic(null); setCardReadProgress(null); setOriginalPayload(null);
     stopSpeedGuard();
     let readingSession: ReturnType<typeof beginAppV2CardRead> | null = null;
     try {
@@ -469,6 +471,7 @@ export default function AppV2Client() {
       if ((result.status === "accepted" || result.status === "accepted_unsaved") && result.session?.currentCard) {
         setSavedCardVisible(true); setCardState(result.session.currentCard);
         setCapturedAtIso(result.session.capturedAtIso); setRestoreState("restored");
+        if (!controller.signal.aborted) setOriginalPayload(result.originalPayload);
       }
     } catch (error) {
       trackGa4(controller.signal.aborted ? "card_read_cancelled" : "card_read_error");
@@ -515,6 +518,8 @@ export default function AppV2Client() {
           state={state}
           controls={{
             canonicalCard: savedCardVisible ? cardState : null,
+            originalPayload,
+            capturedAtIso,
             persisted: cardSession.persisted,
             phase: productPhase,
             accessAllowed: true,
@@ -538,7 +543,7 @@ export default function AppV2Client() {
             onForget: () => {
               try { localStorage.removeItem(LAST_GOOD_CARD_SNAPSHOT_STORAGE_KEY); }
               catch { return; }
-              setCardState(null); setCapturedAtIso(null); setSavedCardVisible(false);
+              setCardState(null); setCapturedAtIso(null); setSavedCardVisible(false); setOriginalPayload(null);
               setCardSession(createAppV2CardSession()); setRestoreState("empty"); setCardReadProgress(null);
             },
             onCancel: () => { liveOpenAbortRef.current?.abort(); readAbortRef.current?.abort(); },
