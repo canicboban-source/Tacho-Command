@@ -3,7 +3,7 @@
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import styles from "./admin.module.css";
 import { type AdminAttempt } from "../../lib/admin-card-attempts.js";
-import { dailyCardResults, describeCountries, explainAttempt, stageLabel, summarizeCardHealth, type Tally } from "../../lib/admin-attempt-insight.js";
+import { dailyCardResults, describeCountries, explainAttempt, stageLabel, stepLabel, summarizeCardHealth, type Tally } from "../../lib/admin-attempt-insight.js";
 import { formatTachoCommandVersionBadge } from "../../lib/product-version.js";
 
 type Overview = Readonly<{
@@ -261,18 +261,14 @@ export default function AdminDashboard() {
     ["Poslednji odgovor tahografa", details?.lastResponseSid != null ? hex(details.lastResponseSid) + (details.lastResponseNrc != null ? " / kod " + hex(details.lastResponseNrc) : "") : null],
     ["Čekanja na dozvolu za slanje", details?.creditWaits != null ? details.creditWaits + "×" : null],
     ["Zastoja dužih od 2 s", details?.slowGaps != null ? details.slowGaps + "×" : null],
-    ["Prosek po paketu", details?.transferMs != null && selectedAttempt.packetCount > 1 ? formatDuration(Math.round(details.transferMs / (selectedAttempt.packetCount - 1))) : null],
+    ["Prosek po paketu", details?.averagePacketMs != null ? formatDuration(details.averagePacketMs) : null],
+    ["Prosek poslednjih 10 paketa", details?.recentPacketMs != null ? formatDuration(details.recentPacketMs) : null],
+    ["Neuspelih slanja pri kraju", details?.failedWrites != null ? details.failedWrites + "×" : null],
+    ["Nepotpunih delova poruka", details?.partialMessages != null ? formatNumber(details.partialMessages) : null],
     ["Pokušaj u poseti", details?.attemptInVisit != null ? details.attemptInVisit + "." : null],
-    ["Baterija", details?.batteryPercent != null ? "oko " + details.batteryPercent + " %" + (details.charging ? ", puni se" : "") : null],
-    ["Mreža", details?.online != null ? (details.online ? details.network ?? "povezan" : "bez interneta") : null],
     ["Zaključavanje ekrana", details?.screenLock ? ({ held: "radilo", released: "prekinuto", refused: "odbijeno", unsupported: "nije podržano" })[details.screenLock] : null],
     ["Verzija aplikacije", details?.appVersion ? details.appVersion + (details.buildSha ? " · " + details.buildSha.slice(0, 12) : "") : null],
-    ["Telefon", details?.phoneModel ?? null],
-    ["Android", details?.androidVersion ?? null],
-    ["Pregledač", details?.browser ?? null],
     ["Tahograf", details?.tachograph === "other" ? "drugi model" : details?.tachograph ?? null],
-    ["Pročitano dana", details?.daysRead != null ? formatNumber(details.daysRead) : null],
-    ["Nečitljivih dana", details?.unreadableDays != null ? formatNumber(details.unreadableDays) : null],
   ] : [];
   const technicalRows = allRows.filter((row) => row[1] !== null);
   const cards = [
@@ -396,7 +392,7 @@ export default function AdminDashboard() {
                 onClick={() => setSelectedAttemptCode(attempt.attemptCode)}
               >
                 <span className={styles.pickTop}><b className={styles.diagnosticCode}>{attempt.diagnostic.code}</b><strong>{attempt.diagnostic.label}</strong></span>
-                <span className={styles.pickMeta}>{attempt.kind === "card" ? `Kartica · ${formatNumber(attempt.packetCount)} paketa` : "LIVE"} · {statusLabel(attempt.status)}{attempt.details?.phoneModel ? " · " + attempt.details.phoneModel : ""}</span>
+                <span className={styles.pickMeta}>{attempt.kind === "card" ? `Kartica · ${formatNumber(attempt.packetCount)} paketa` : "LIVE"} · {statusLabel(attempt.status)}{attempt.details?.tachograph && attempt.details.tachograph !== "other" ? " · " + attempt.details.tachograph : ""}</span>
                 <span className={styles.pickMeta}>{formatTime(attempt.lastAt)} · {attempt.attemptCode}</span>
                 {["099", "037"].includes(attempt.diagnostic.code) && (
                   <span className={styles.pickMeta}>Signal: {attempt.errorCode ?? "nije zabeležen"} · Poslednja faza: {attempt.lastConfirmedStage ?? attempt.stage ?? attempt.phase ?? "nije zabeležena"}</span>
@@ -416,6 +412,7 @@ export default function AdminDashboard() {
               <p className={styles.meta}>
                 Stalo na koraku: {stageLabel(selectedAttempt.stage)} · poslednji potvrđen: {stageLabel(selectedAttempt.lastConfirmedStage)} · signal: {selectedAttempt.errorCode ?? "nije zabeležen"}
               </p>
+              {details?.lastSteps ? <p className={styles.meta}>Poslednji koraci: {details.lastSteps.map(stepLabel).join(" → ")}</p> : null}
               <h4>Tehnički podaci</h4>
               <dl className={styles.specs}>{technicalRows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
               <h4>Tok događaja</h4>
@@ -460,15 +457,11 @@ export default function AdminDashboard() {
         </article>
 
         <article className={styles.panel + " " + styles.wide}>
-          <div className={styles.panelTitle}><h2>Telefoni, tahografi i verzije</h2><span>očitavanja kartice</span></div>
+          <div className={styles.panelTitle}><h2>Tahografi i verzije aplikacije</h2><span>očitavanja kartice</span></div>
           <div className={styles.tallyGrid}>
-            <TallyTable title="Telefon" rows={health.phones} />
             <TallyTable title="Tahograf" rows={health.tachographs} />
-            <TallyTable title="Android" rows={health.androids} />
-            <TallyTable title="Pregledač" rows={health.browsers} />
             <TallyTable title="Verzija aplikacije" rows={health.versions} />
           </div>
-          <p className={styles.meta}>Telefon, Android, pregledač, baterija, mreža i tahograf vide se samo kod vozača koji su uključili proširenu dijagnostiku.</p>
         </article>
 
         <article className={styles.panel}>

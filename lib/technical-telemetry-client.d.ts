@@ -16,7 +16,7 @@ export function postTechnicalTelemetry(
 ): Promise<TechnicalTelemetryPostResult>;
 
 export function flushQueuedTechnicalTelemetry(options?: { storage?: Storage | null; fetchImpl?: typeof fetch }): Promise<number>;
-export function removeConsentedDetailsFromQueue(storage?: Storage | null): void;
+export function removeRetiredPhoneDetails(storage?: Storage | null): void;
 export function saveReadMarker(event: unknown, storage?: Storage | null): void;
 export function clearReadMarker(storage?: Storage | null): void;
 export function recoverReadMarker(storage?: Storage | null): boolean;

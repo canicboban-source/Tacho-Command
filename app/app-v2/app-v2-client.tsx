@@ -25,9 +25,7 @@ import { runAppV2FieldLiveRead } from "../../lib/app-v2-field-live-adapter.js";
 import { phoneTimeZone, projectCardTimelineForPhone } from "../../lib/app-v2-phone-timeline.js";
 import { MAX_CARD_FILE_BYTES, readCardFile } from "../../lib/app-v2-card-file.js";
 import { calendarCardPeriod } from "../../lib/card-period.js";
-import { collectPhoneDetails, currentPhoneState, openBattery, type PhoneBattery, readExtendedDiagnosticsConsent, writeExtendedDiagnosticsConsent } from "../../lib/extended-diagnostics.js";
-import { removeConsentedDetailsFromQueue } from "../../lib/technical-telemetry-client.js";
-import ExtendedDiagnosticsConsent from "./extended-diagnostics-consent";
+import DiagnosticsNotice from "./diagnostics-notice";
 import styles from "./app-v2.module.css";
 
 type RestoreState = "checking" | "restored" | "empty" | "invalid";
@@ -133,34 +131,8 @@ export default function AppV2Client() {
   const udsMonitorBusyRef = useRef(false);
   const cardReadBusyRef = useRef(false);
   const screenLockRef = useRef<"held" | "released" | "refused" | "unsupported" | null>(null);
-  const [extendedGranted, setExtendedGranted] = useState(false);
-  const extendedGrantedRef = useRef(false);
-  const batteryRef = useRef<PhoneBattery | null>(null);
   const attemptsInVisitRef = useRef(0);
   const previousAttemptRef = useRef<string | null>(null);
-  const phoneDetailsRef = useRef<Readonly<Record<string, unknown>>>({});
-
-  const applyExtendedConsent = (granted: boolean) => {
-    extendedGrantedRef.current = granted;
-    setExtendedGranted(granted);
-    if (!granted) { phoneDetailsRef.current = {}; batteryRef.current = null; return; }
-    void openBattery().then((battery) => { if (extendedGrantedRef.current) batteryRef.current = battery; });
-    void collectPhoneDetails().then((details) => {
-      if (extendedGrantedRef.current) phoneDetailsRef.current = details ?? {};
-    });
-  };
-  const changeExtendedConsent = (wanted: boolean) => {
-    const granted = writeExtendedDiagnosticsConsent(wanted);
-    applyExtendedConsent(granted);
-    if (!granted) removeConsentedDetailsFromQueue();
-    return granted;
-  };
-  const extendedDetails = () => extendedGrantedRef.current
-    ? { ...phoneDetailsRef.current, ...currentPhoneState(batteryRef.current) } : null;
-
-  useEffect(() => {
-    queueMicrotask(() => { if (readExtendedDiagnosticsConsent()) applyExtendedConsent(true); });
-  }, []);
 
   useEffect(() => {
     queueMicrotask(() => setDiagnosticsEnabled(new URLSearchParams(window.location.search).get("diagnostics") === "1"));
@@ -363,7 +335,6 @@ export default function AppV2Client() {
       const result = await runAppV2LiveAttemptWithTelemetry({
         openTransport: (onStage) => openBrowserAppV2FieldTransport({ onStage, showAllDevices, signal: controller.signal }),
         keepTransportOpen: true,
-        extendedDetails,
       });
       if (!mountedRef.current || generationRef.current !== generation || controller.signal.aborted) {
         try { await (result.transport as PersistentLiveTransport | undefined)?.close(); } catch {}
@@ -405,7 +376,7 @@ export default function AppV2Client() {
     const transport = liveTransportRef.current;
     screenLockRef.current = null;
     attemptsInVisitRef.current += 1;
-    const telemetry = createAppV2CardTelemetry({ preparing: true, extendedDetails, screenLock: () => screenLockRef.current,
+    const telemetry = createAppV2CardTelemetry({ preparing: true, screenLock: () => screenLockRef.current,
       attemptInVisit: attemptsInVisitRef.current, previousAttempt: previousAttemptRef.current, deviceName: transport?.deviceLabel ?? null });
     previousAttemptRef.current = telemetry?.attemptCode ?? null;
     setCardAttemptCode(telemetry?.attemptCode ?? null);
@@ -526,7 +497,7 @@ export default function AppV2Client() {
   return (
     <div className={styles.stage}>
       <aside className={styles.betaNotice} lang={locale} aria-label={openBetaCopy[locale].title}><details><summary>{openBetaCopy[locale].title}</summary><p>{openBetaCopy[locale].intro}</p></details></aside>
-      <ExtendedDiagnosticsConsent locale={locale} granted={extendedGranted} onChange={changeExtendedConsent} />
+      <DiagnosticsNotice locale={locale} />
       <section className={styles.instrumentFrame} aria-label="TachoCommand premium instrument">
         <FieldProvenPremiumUi
           state={state}

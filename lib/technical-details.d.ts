@@ -6,13 +6,12 @@ export type TechnicalDetails = Readonly<Partial<{
   ackRequested: number; ackWritten: number; connected: boolean; hiddenCount: number; pageClosed: boolean; screenLock: "held" | "released" | "refused" | "unsupported";
   endedBy: "tachograph" | "link"; lastResponseSid: number; lastResponseNrc: number; creditWaits: number;
   slowGaps: number; attemptInVisit: number; previousAttempt: string;
-  batteryPercent: number; charging: boolean; online: boolean; network: string;
-  phoneModel: string; androidVersion: string; browser: string; tachograph: string;
-  daysRead: number; unreadableDays: number;
+  averagePacketMs: number; recentPacketMs: number; partialMessages: number; failedWrites: number;
+  lastSteps: readonly string[]; tachograph: string;
 }>>;
 export declare const TACHOGRAPH_MODELS: readonly string[];
+export declare const TRANSFER_STEPS: readonly string[];
 export declare function sanitizeTechnicalDetails(input: unknown): TechnicalDetails | null;
-export declare function withoutConsentedDetails(input: unknown): TechnicalDetails | null;
 export declare function parseTechnicalDetails(value: unknown): TechnicalDetails | null;
 export declare function classifyTachographModel(deviceName: unknown): string | null;
 export declare function transportTechnicalDetails(diagnostic: unknown): Record<string, unknown>;
