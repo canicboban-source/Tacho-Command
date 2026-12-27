@@ -51,13 +51,13 @@ test("transfer timing comes from stage milestones", () => {
   assert.equal(values.connectMs, 900); assert.equal(values.firstPacketMs, 3000); assert.equal(values.transferMs, 60000);
 });
 
-async function stoppedRead({ extendedDetails, documentImpl, finish = true } = {}) {
+async function stoppedRead({ extendedDetails, documentImpl, screenLock, finish = true, hide = true } = {}) {
   let time = 0; const posted = [];
-  const telemetry = createAppV2CardTelemetry({ cryptoImpl, now: () => time, extendedDetails, documentImpl, deviceName: "DTCO 4.1a 0012345678",
+  const telemetry = createAppV2CardTelemetry({ cryptoImpl, now: () => time, extendedDetails, documentImpl, screenLock, deviceName: "DTCO 4.1a 0012345678",
     postTelemetry: async (events) => { posted.push(sanitizeTechnicalTelemetryBatch(events)); return { status: "accepted", accepted: 1 }; } });
   time = 1000; telemetry.progress({ submessages: 54, byteLength: 13500 });
   time = 9000; telemetry.progress({ submessages: 55, byteLength: 13750 });
-  if (documentImpl) { documentImpl.visibilityState = "hidden"; documentImpl.dispatchEvent(new Event("visibilitychange")); }
+  if (documentImpl && hide) { documentImpl.visibilityState = "hidden"; documentImpl.dispatchEvent(new Event("visibilitychange")); }
   const base = { stage: "receiving", lastConfirmedStage: "receiving", packetIdleMs: 60000, notificationCount: 700,
     failureState: { connected: true, serverCredits: 2, queuedWrites: 0, activeWrite: null, ackRequested: 56, ackWritten: 56 } };
   if (finish) {
@@ -78,10 +78,18 @@ test("a read that stops at packet 55 explains which side went silent and that th
   assert.equal(attempt.details.maxPacketGapMs, 8000); assert.equal(attempt.durationMs, 9000);
   const text = explainAttempt(attempt).join(" ");
   assert.match(text, /posle 55 paketa/); assert.match(text, /zatražio paket 56, ali on nije stigao/);
-  assert.match(text, /1× otišla u pozadinu/); assert.match(text, /veza je još postojala/);
+  assert.match(text, /1× otišla u pozadinu/); assert.match(text, /nije dokaz/); assert.doesNotMatch(text, /sve vreme bila na ekranu/); assert.match(text, /veza je još postojala/);
   const reports = posted.length;
   documentImpl.defaultView.dispatchEvent(new Event("pagehide"));
   assert.equal(posted.length, reports, "a finished read must not report the page later");
+});
+
+test("a stop while the app stayed on screen rules the screen out", async () => {
+  const held = admin((await stoppedRead({ documentImpl: fakeDocument(), screenLock: () => "held", hide: false })).at(-1));
+  assert.equal(held.details.screenLock, "held"); assert.equal(held.details.hiddenCount, 0);
+  assert.match(explainAttempt(held).join(" "), /gašenje ekrana nije razlog prekida/);
+  const refused = admin((await stoppedRead({ documentImpl: fakeDocument(), screenLock: () => "refused", hide: false })).at(-1));
+  assert.match(explainAttempt(refused).join(" "), /nije dozvolio da aplikacija drži ekran/);
 });
 
 test("without the opt-in no phone, tachograph or day count is sent; with it they are", async () => {

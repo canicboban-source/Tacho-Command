@@ -256,6 +256,7 @@ export default function AdminDashboard() {
     ["Slanja na čekanju", details?.queuedWrites != null ? formatNumber(details.queuedWrites) : null],
     ["Bluetooth veza na kraju", details?.connected != null ? (details.connected ? "povezan" : "prekinuta") : null],
     ["Odlazak u pozadinu", details?.hiddenCount != null ? details.hiddenCount + "×" : null],
+    ["Zaključavanje ekrana", details?.screenLock ? ({ held: "radilo", released: "prekinuto", refused: "odbijeno", unsupported: "nije podržano" })[details.screenLock] : null],
     ["Verzija aplikacije", details?.appVersion ? details.appVersion + (details.buildSha ? " · " + details.buildSha.slice(0, 12) : "") : null],
     ["Telefon", details?.phoneModel ?? null],
     ["Android", details?.androidVersion ?? null],
@@ -359,8 +360,8 @@ export default function AdminDashboard() {
           </div>
           <p className={styles.meta}>
             {health.withDetails > 0
-              ? `Ekran se ugasio ili je aplikacija napuštena u ${formatNumber(health.backgrounded)} od ${formatNumber(health.withDetails)} očitavanja koja imaju detaljan izveštaj.`
-              : "Podatak o ugašenom ekranu i napuštenoj aplikaciji postoji samo za očitavanja sa verzijom 2026.12.27-beta.1 ili novijom."}
+              ? `Aplikacija je otišla u pozadinu ili je zatvorena u ${formatNumber(health.backgrounded)} od ${formatNumber(health.withDetails)} očitavanja koja imaju detaljan izveštaj.`
+              : "Podatak o odlasku aplikacije u pozadinu postoji samo za očitavanja sa verzijom 2026.12.27-beta.1 ili novijom."}
           </p>
         </article>
       </section>

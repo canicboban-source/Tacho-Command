@@ -127,6 +127,7 @@ export default function AppV2Client() {
   const liveRefreshTimerRef = useRef<number | null>(null);
   const udsMonitorBusyRef = useRef(false);
   const cardReadBusyRef = useRef(false);
+  const screenLockRef = useRef<"held" | "released" | "refused" | "unsupported" | null>(null);
   const [extendedGranted, setExtendedGranted] = useState(false);
   const extendedGrantedRef = useRef(false);
   const phoneDetailsRef = useRef<Readonly<Record<string, unknown>>>({});
@@ -179,12 +180,13 @@ export default function AppV2Client() {
       requesting = true;
       try {
         const next = await navigator.wakeLock?.request("screen");
-        if (!next) return;
+        if (!next) { screenLockRef.current = "unsupported"; return; }
         if (closed) { await next.release(); return; }
         lock = next;
+        screenLockRef.current = "held";
         setScreenAwake(true);
-        next.addEventListener("release", () => { lock = null; if (!closed) setScreenAwake(false); }, { once: true });
-      } catch { if (!closed) setScreenAwake(false); }
+        next.addEventListener("release", () => { lock = null; if (!closed) { screenLockRef.current = "released"; setScreenAwake(false); } }, { once: true });
+      } catch { if (!closed) { screenLockRef.current = "refused"; setScreenAwake(false); } }
       finally { requesting = false; }
     };
     const visible = () => { void acquire(); };
@@ -389,7 +391,8 @@ export default function AppV2Client() {
     if (cardSession.busy || cardReadBusyRef.current || liveOpeningRef.current) return;
     trackGa4("card_read_start");
     const transport = liveTransportRef.current;
-    const telemetry = createAppV2CardTelemetry({ preparing: true, extendedDetails, deviceName: transport?.deviceLabel ?? null });
+    screenLockRef.current = null;
+    const telemetry = createAppV2CardTelemetry({ preparing: true, extendedDetails, screenLock: () => screenLockRef.current, deviceName: transport?.deviceLabel ?? null });
     setCardAttemptCode(telemetry?.attemptCode ?? null);
     if (!transport || transport.isConnected?.() === false) {
       trackGa4("card_read_error");
