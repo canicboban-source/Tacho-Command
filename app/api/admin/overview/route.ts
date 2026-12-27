@@ -1,4 +1,5 @@
 import { summarizeTechnicalAttempts } from "../../../../lib/admin-card-attempts.js";
+import { PAGE_OPEN_RETENTION_DAYS, PAGE_OPENS_SQL, pageOpensWindow, summarizePageOpens } from "../../../../lib/page-opens.js";
 import { parseTechnicalDetails } from "../../../../lib/technical-details.js";
 import {
   ADMIN_SESSION_COOKIE,
@@ -8,11 +9,6 @@ import {
 import { isAdminRequestHost } from "../../../../lib/admin-host.js";
 
 type CountRow = Readonly<{ key?: string; count?: number | string | null }>;
-type DayRow = Readonly<{
-  day?: string | null;
-  landing_views?: number | string | null;
-  app_opens?: number | string | null;
-}>;
 type TechnicalRow = Readonly<{
   event_sequence?: number | null;
   attempt_code?: string | null;
@@ -29,7 +25,6 @@ type TechnicalRow = Readonly<{
   created_at?: number | string | null;
   details?: string | null;
 }>;
-type CountryRow = Readonly<{ country?: string | null; sessions?: number | string | null; app_sessions?: number | string | null }>;
 
 const WINDOWS = [1, 7, 30, 60];
 const MAX_ATTEMPTS = 500;
@@ -81,31 +76,12 @@ export async function GET(request: Request) {
     const since = now - windowDays * 24 * 60 * 60;
 
     const [
-      productSummary,
-      eventCounts,
-      sourceCounts,
-      localeCounts,
-      dailyRows,
+      pageOpenRows,
       technicalSummary,
       outcomeCounts,
       recentTechnicalRows,
-      countryRows,
     ] = await Promise.all([
-      env.DB.prepare(
-        "SELECT COUNT(*) AS total_events, COUNT(DISTINCT visit_id) AS sessions, MAX(created_at) AS last_event_at FROM product_analytics_events WHERE created_at >= ?1",
-      ).bind(since).first(),
-      env.DB.prepare(
-        "SELECT event AS key, COUNT(*) AS count FROM product_analytics_events WHERE created_at >= ?1 GROUP BY event ORDER BY count DESC",
-      ).bind(since).all(),
-      env.DB.prepare(
-        "SELECT source AS key, COUNT(*) AS count FROM product_analytics_events WHERE created_at >= ?1 GROUP BY source ORDER BY count DESC",
-      ).bind(since).all(),
-      env.DB.prepare(
-        "SELECT locale AS key, COUNT(*) AS count FROM product_analytics_events WHERE created_at >= ?1 GROUP BY locale ORDER BY count DESC",
-      ).bind(since).all(),
-      env.DB.prepare(
-        "SELECT strftime('%Y-%m-%d', created_at, 'unixepoch') AS day, SUM(CASE WHEN event = 'landing_view' THEN 1 ELSE 0 END) AS landing_views, SUM(CASE WHEN event = 'app_open' THEN 1 ELSE 0 END) AS app_opens FROM product_analytics_events WHERE created_at >= ?1 GROUP BY day ORDER BY day ASC",
-      ).bind(since).all(),
+      env.DB.prepare(PAGE_OPENS_SQL).bind(...pageOpensWindow(windowDays, now * 1000)).all(),
       env.DB.prepare(
         "SELECT COUNT(*) AS total_events, COUNT(DISTINCT COALESCE(attempt_code, session_id)) AS attempts, MAX(created_at) AS last_event_at FROM technical_telemetry_events WHERE created_at >= ?1",
       ).bind(since).first(),
@@ -129,14 +105,8 @@ export async function GET(request: Request) {
         FROM ranked WHERE event <> 'card_transfer_progress' OR details IS NOT NULL OR place = 1
         ORDER BY created_at DESC, id DESC`,
       ).bind(since, MAX_ATTEMPTS).all(),
-      env.DB.prepare(
-        "SELECT country, COUNT(DISTINCT visit_id) AS sessions, COUNT(DISTINCT CASE WHEN surface = 'app' THEN visit_id END) AS app_sessions FROM product_analytics_events WHERE created_at >= ?1 GROUP BY country ORDER BY sessions DESC",
-      ).bind(since).all(),
     ]);
 
-    const productEvents = rowsToCounts((eventCounts.results ?? []) as CountRow[]);
-    const sourceEvents = rowsToCounts((sourceCounts.results ?? []) as CountRow[]);
-    const localeEvents = rowsToCounts((localeCounts.results ?? []) as CountRow[]);
     const technicalOutcomes = rowsToCounts((outcomeCounts.results ?? []) as CountRow[]);
     const recentTechnical = ((recentTechnicalRows.results ?? []) as TechnicalRow[]).map((row) => ({
       attemptCode: typeof row.attempt_code === "string" ? row.attempt_code : "",
@@ -159,31 +129,7 @@ export async function GET(request: Request) {
       status: "ready",
       generatedAt: now,
       windowDays,
-      product: {
-        sessions: numeric(productSummary?.sessions),
-        totalEvents: numeric(productSummary?.total_events),
-        landingViews: productEvents.landing_view ?? 0,
-        appOpens: productEvents.app_open ?? 0,
-        trialStarts: productEvents.trial_start ?? 0,
-        trialSuccesses: productEvents.trial_success ?? 0,
-        trialErrors: productEvents.trial_error ?? 0,
-        openAppClicks: productEvents.open_app_click ?? 0,
-        guideClicks: productEvents.connection_guide_click ?? 0,
-        localeChanges: productEvents.locale_change ?? 0,
-        lastEventAt: numeric(productSummary?.last_event_at) || null,
-        countries: ((countryRows.results ?? []) as CountryRow[]).map((row) => ({
-          country: typeof row.country === "string" ? row.country : null,
-          sessions: numeric(row.sessions),
-          appSessions: numeric(row.app_sessions),
-        })),
-        sources: sourceEvents,
-        locales: localeEvents,
-        daily: ((dailyRows.results ?? []) as DayRow[]).map((row) => ({
-          day: typeof row.day === "string" ? row.day : "",
-          landingViews: numeric(row.landing_views),
-          appOpens: numeric(row.app_opens),
-        })).filter((row) => row.day),
-      },
+      opens: summarizePageOpens(pageOpenRows.results ?? []),
       technical: {
         attempts: numeric(technicalSummary?.attempts),
         totalEvents: numeric(technicalSummary?.total_events),
@@ -194,7 +140,7 @@ export async function GET(request: Request) {
       },
       privacy: {
         aggregateOnly: false,
-        productRetentionDays: 90,
+        openRetentionDays: PAGE_OPEN_RETENTION_DAYS,
         technicalRetentionDays: 60,
         technicalAttemptDetails: true,
       },

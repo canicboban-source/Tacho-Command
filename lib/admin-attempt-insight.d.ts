@@ -13,7 +13,7 @@ export declare function summarizeCardHealth(attempts: readonly AdminAttempt[]): 
   versions: readonly Tally[]; tachographs: readonly Tally[];
 }>;
 export declare function dailyCardResults(attempts: readonly AdminAttempt[], days: number, nowSeconds: number): readonly Readonly<{ day: string; complete: number; stopped: number; other: number }>[];
-export declare function describeCountries(rows: readonly Readonly<{ country: string | null; sessions: number; appSessions: number }>[]): Readonly<{
-  total: number; unknown: number; eu: number; outsideEu: number;
-  rows: readonly Readonly<{ country: string | null; name: string; eu: boolean; sessions: number; appSessions: number }>[];
+export declare function describeCountries(rows: readonly Readonly<{ country: string | null; landing: number; app: number }>[]): Readonly<{
+  unknown: number; eu: number; outsideEu: number;
+  rows: readonly Readonly<{ country: string | null; name: string; eu: boolean; landing: number; app: number }>[];
 }>;

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { publishProductLocale, readProductLocale, localizedLandingHref } from "../lib/product-locale.js";
 import { useRouter } from "next/navigation";
-import { trackProductAnalytics } from "../lib/product-analytics-client.js";
+import { trackGa4 } from "../lib/ga4-client.js";
 import { firstReadCopy } from "../lib/first-read-copy.js";
 import InstallGuide from "./install-guide";
 import { landingStoryCopy } from "../lib/landing-story-copy.js";
@@ -14,6 +14,11 @@ import { formatTachoCommandVersionLine } from "../lib/product-version.js";
 import { openBetaCopy } from "../lib/open-beta-copy.js";
 import { extraLandingCopy } from "../lib/landing-extra-copy.js";
 export type Locale = "sr" | "en" | "de" | "ru" | "bg" | "ro" | "hu";
+/** A full page load on purpose: the server counts opens of the app, so the page has nothing to send. */
+function OpenAppLink({ className, onClick, children }: Readonly<{ className?: string; onClick: () => void; children: React.ReactNode }>) {
+  // eslint-disable-next-line @next/next/no-html-link-for-pages
+  return <a href="/app" className={className} onClick={onClick}>{children}</a>;
+}
 const copy = {
   ...extraLandingCopy,
   sr: {
@@ -243,7 +248,7 @@ export default function LandingPage({
   }[locale];
   const openApp = () => {
     publishProductLocale(locale);
-    void trackProductAnalytics("open_app_click", { locale, surface: "landing" });
+    trackGa4("open_app_click");
   };
   const storySteps = [
     {id: 'connection', title: story.steps[0], body: t.steps[1] + ' ' + firstReadCopy[locale].steps[2], image: 'connected', width: 720, height: 238, caption: story.captions[0]},
@@ -265,10 +270,6 @@ export default function LandingPage({
           value={locale}
           onChange={(e) => {
             const next = e.target.value as Locale;
-            void trackProductAnalytics("locale_change", {
-              locale: next,
-              surface: "landing",
-            });
             publishProductLocale(next);
             router.push(localizedLandingHref(next, window.location.search, window.location.hash));
           }}
@@ -279,12 +280,7 @@ export default function LandingPage({
           <option value="ru">Русский</option><option value="bg">Български</option>
           <option value="ro">Română</option><option value="hu">Magyar</option>
         </select>
-        <Link
-          href="/app"
-          onClick={openApp}
-        >
-          {t.open}
-        </Link>
+        <OpenAppLink onClick={openApp}>{t.open}</OpenAppLink>
       </header>
       <section className="tcx-hero">
         <div className="tcx-hero-image" aria-hidden="true" />
@@ -295,22 +291,13 @@ export default function LandingPage({
           <p>{product.hero}</p>
           <p className="tcx-purpose">{help.purpose}</p>
           <div className="tcx-hero-actions">
-            <Link
+            <OpenAppLink
               className="tcx-primary"
-              href="/app"
-              onClick={openApp}
-            >
-              {t.open}
-            </Link>
+              onClick={openApp}>{t.open}</OpenAppLink>
             <a
               className="tcx-secondary"
               href="#connect"
-              onClick={() =>
-                void trackProductAnalytics("connection_guide_click", {
-                  locale,
-                  surface: "landing",
-                })
-              }
+              onClick={() => { trackGa4("connection_guide_click"); }}
             >
               {t.guide}
             </a>
@@ -407,13 +394,9 @@ export default function LandingPage({
         <span className="tcx-eyebrow">{t.beta}</span><h2>{visual.ready}</h2>
         <p><strong>{openBetaCopy[locale].title}</strong></p>
         <p>{openBetaCopy[locale].intro}</p>
-        <Link
-          href="/app"
+        <OpenAppLink
           onClick={openApp}
-          className="tcx-primary"
-        >
-          {t.open}
-        </Link>
+          className="tcx-primary">{t.open}</OpenAppLink>
       </section>
       <footer className="tcx-footer">
         <p>{t.footer}</p>

@@ -1,4 +1,4 @@
-import { index, uniqueIndex, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { index, primaryKey, uniqueIndex, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
 
 export const technicalTelemetryEvents = sqliteTable(
   "technical_telemetry_events",
@@ -31,6 +31,7 @@ export const technicalTelemetryEvents = sqliteTable(
 );
 
 
+// No longer written. Kept until the last visits stored by older versions expire.
 export const productAnalyticsEvents = sqliteTable(
   "product_analytics_events",
   {
@@ -50,6 +51,13 @@ export const productAnalyticsEvents = sqliteTable(
     index("product_analytics_surface_idx").on(table.surface),
   ],
 );
+
+export const pageOpenCounts = sqliteTable("page_open_counts", {
+  day: text("day").notNull(),
+  country: text("country").notNull(),
+  surface: text("surface").notNull(),
+  opens: integer("opens").notNull(),
+}, (table) => [primaryKey({ columns: [table.day, table.country, table.surface] })]);
 
 // Email addresses are delivered to the mail provider, not stored in these tables.
 export const betaAccounts = sqliteTable('beta_accounts', {

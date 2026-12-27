@@ -9,8 +9,7 @@ import { createAppV2CardTelemetry } from "../lib/app-v2-card-telemetry.js";
 import { sanitizeTechnicalTelemetryBatch } from "../lib/technical-telemetry.js";
 import { clearReadMarker, dropReportsWithoutConsent, flushQueuedTechnicalTelemetry, postTechnicalTelemetry, recoverReadMarker, saveReadMarker } from "../lib/technical-telemetry-client.js";
 import { summarizeTechnicalAttempts } from "../lib/admin-card-attempts.js";
-import { dailyCardResults, describeCountries, explainAttempt, stepLabel, summarizeCardHealth } from "../lib/admin-attempt-insight.js";
-import { readRequestCountry, withRequestCountry } from "../lib/request-country.js";
+import { dailyCardResults, explainAttempt, stepLabel, summarizeCardHealth } from "../lib/admin-attempt-insight.js";
 import { legalCopy } from "../lib/legal-copy.js";
 
 const cryptoImpl = { randomUUID: () => "123e4567-e89b-42d3-a456-426614174000", getRandomValues: (bytes) => bytes.fill(1) };
@@ -163,18 +162,6 @@ test("the report keeps the last Bluetooth steps and shows when the transfer slow
   const attempt = admin(last);
   assert.equal(attempt.details.recentPacketMs, 1000); assert.equal(attempt.details.averagePacketMs, 267);
   assert.match(explainAttempt(attempt).join(" "), /pred kraj usporio/);
-});
-
-test("only Cloudflare decides the visit country and nothing more precise is kept", () => {
-  const visit = () => new Request("https://tachocommand.com/api/product-analytics", { method: "POST", body: "{}", headers: { "x-tachocommand-country": "US" } });
-  assert.equal(readRequestCountry(withRequestCountry(visit())), null);
-  const request = visit();
-  Object.defineProperty(request, "cf", { value: { country: "DE", city: "Berlin", latitude: "52.5" } });
-  const forwarded = withRequestCountry(request);
-  assert.equal(readRequestCountry(forwarded), "DE");
-  assert.equal(JSON.stringify([...forwarded.headers]).includes("Berlin"), false);
-  const result = describeCountries([{ country: "DE", sessions: 3, appSessions: 1 }, { country: "UA", sessions: 2, appSessions: 0 }, { country: null, sessions: 4, appSessions: 0 }]);
-  assert.deepEqual([result.eu, result.outsideEu, result.unknown], [3, 2, 4]); assert.equal(result.rows[0].name, "Nemačka");
 });
 
 test("the attempt list is limited by attempts, so long reads cannot push out older ones", () => {

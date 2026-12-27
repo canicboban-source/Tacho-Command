@@ -4,29 +4,14 @@ import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import styles from "./admin.module.css";
 import { type AdminAttempt } from "../../lib/admin-card-attempts.js";
 import { dailyCardResults, describeCountries, explainAttempt, stageLabel, stepLabel, summarizeCardHealth, type Tally } from "../../lib/admin-attempt-insight.js";
+import { type PageOpenSummary } from "../../lib/page-opens.js";
 import { formatTachoCommandVersionBadge } from "../../lib/product-version.js";
 
 type Overview = Readonly<{
   status: "ready";
   generatedAt: number;
   windowDays: number;
-  product: Readonly<{
-    sessions: number;
-    totalEvents: number;
-    landingViews: number;
-    appOpens: number;
-    trialStarts: number;
-    trialSuccesses: number;
-    trialErrors: number;
-    openAppClicks: number;
-    guideClicks: number;
-    localeChanges: number;
-    lastEventAt: number | null;
-    sources: Readonly<Record<string, number>>;
-    locales: Readonly<Record<string, number>>;
-    countries: readonly Readonly<{ country: string | null; sessions: number; appSessions: number }>[];
-    daily: readonly Readonly<{ day: string; landingViews: number; appOpens: number }>[];
-  }>;
+  opens: PageOpenSummary;
   technical: Readonly<{
     attempts: number;
     totalEvents: number;
@@ -37,7 +22,7 @@ type Overview = Readonly<{
   }>;
   privacy: Readonly<{
     aggregateOnly: boolean;
-    productRetentionDays: number;
+    openRetentionDays: number;
     technicalRetentionDays: number;
     technicalAttemptDetails: boolean;
   }>;
@@ -189,12 +174,12 @@ export default function AdminDashboard() {
 
   const maxDaily = useMemo(() => {
     if (!overview) return 1;
-    return Math.max(1, ...overview.product.daily.map((row) => Math.max(row.landingViews, row.appOpens)));
+    return Math.max(1, ...overview.opens.daily.map((row) => Math.max(row.landing, row.app)));
   }, [overview]);
   const health = useMemo(() => summarizeCardHealth(overview?.technical.attemptDetails ?? []), [overview]);
   const cardDays = useMemo(() => overview
     ? dailyCardResults(overview.technical.attemptDetails, Math.max(7, overview.windowDays), overview.generatedAt) : [], [overview]);
-  const countries = useMemo(() => describeCountries(overview?.product.countries ?? []), [overview]);
+  const countries = useMemo(() => describeCountries(overview?.opens.countries ?? []), [overview]);
 
   if (mode === "loading") {
     return <main className={styles.center}><div className={styles.loader}>TachoCommand Admin</div></main>;
@@ -277,7 +262,7 @@ export default function AdminDashboard() {
     ["Stalo pre kraja", formatNumber(stopped), `${formatNumber(health.failed)} sa greškom, ${formatNumber(health.open)} bez kraja`],
     ["Tipično trajanje", health.medianDurationMs === null ? "—" : formatDuration(health.medianDurationMs), health.medianPackets === null ? "uspešnog očitavanja" : `oko ${formatNumber(health.medianPackets)} paketa`],
     ["LIVE povezivanje", formatPercent(health.live.successRate), `${formatNumber(health.live.ok)} od ${formatNumber(health.live.total)}`],
-    ["Posete", formatNumber(overview.product.sessions), `${formatNumber(overview.product.appOpens)} otvaranja aplikacije`],
+    ["Otvaranja", formatNumber(overview.opens.landing + overview.opens.app), `${formatNumber(overview.opens.app)} otvaranja aplikacije`],
   ] as const;
   const maxCardDay = Math.max(1, ...cardDays.map((row) => row.complete + row.stopped));
   const maxReason = Math.max(1, ...health.reasons.map((row) => row.count));
@@ -430,13 +415,13 @@ export default function AdminDashboard() {
 
       <section className={styles.panelGrid}>
         <article className={styles.panel}>
-          <div className={styles.panelTitle}><h2>Države</h2><span>broj poseta</span></div>
-          {countries.rows.length === 0 ? <p className={styles.meta}>Država se beleži tek od verzije 2026.12.27-beta.1.</p> : <>
+          <div className={styles.panelTitle}><h2>Države</h2><span>broj otvaranja, UTC dani</span></div>
+          {countries.rows.length === 0 ? <p className={styles.meta}>Još nema podataka.</p> : <>
             <div className={styles.split}><span><strong>{formatNumber(countries.eu)}</strong> iz EU</span><span><strong>{formatNumber(countries.outsideEu)}</strong> van EU</span></div>
             <table className={styles.table}>
-              <thead><tr><th scope="col">Država</th><th scope="col">Posete</th><th scope="col">Aplikacija</th></tr></thead>
+              <thead><tr><th scope="col">Država</th><th scope="col">Početna strana</th><th scope="col">Aplikacija</th></tr></thead>
               <tbody>{countries.rows.slice(0, 25).map((row) => (
-                <tr key={row.country}><th scope="row">{row.name}</th><td>{formatNumber(row.sessions)}</td><td>{formatNumber(row.appSessions)}</td></tr>
+                <tr key={row.country}><th scope="row">{row.name}</th><td>{formatNumber(row.landing)}</td><td>{formatNumber(row.app)}</td></tr>
               ))}</tbody>
             </table>
           </>}
@@ -444,16 +429,14 @@ export default function AdminDashboard() {
         </article>
 
         <article className={styles.panel}>
-          <div className={styles.panelTitle}><h2>Put do aplikacije</h2><span>broj događaja</span></div>
+          <div className={styles.panelTitle}><h2>Put do aplikacije</h2><span>broj otvaranja</span></div>
           <div className={styles.rows}>
-            <div><span>Otvorena početna strana</span><strong>{formatNumber(overview.product.landingViews)}</strong></div>
-            <div><span>Klik na „Otvori aplikaciju“</span><strong>{formatNumber(overview.product.openAppClicks)}</strong></div>
-            <div><span>Otvoren vodič</span><strong>{formatNumber(overview.product.guideClicks)}</strong></div>
-            <div><span>Otvorena aplikacija</span><strong>{formatNumber(overview.product.appOpens)}</strong></div>
+            <div><span>Otvorena početna strana</span><strong>{formatNumber(overview.opens.landing)}</strong></div>
+            <div><span>Otvorena aplikacija</span><strong>{formatNumber(overview.opens.app)}</strong></div>
             <div><span>Pokušaj čitanja kartice</span><strong>{formatNumber(health.total)}</strong></div>
             <div><span>Uspešno pročitana kartica</span><strong>{formatNumber(health.complete)}</strong></div>
           </div>
-          <p className={styles.meta}>Jedna poseta nije isto što i jedna osoba. Posete se broje svima, a čitanja samo onima koji su uključili izveštaje, pa se ova dva broja ne mogu porediti.</p>
+          <p className={styles.meta}>Server broji svako otvaranje stranice, pa jedna osoba može da bude brojana više puta, a u broj mogu da uđu i roboti. Čitanja se vide samo kod vozača koji su uključili izveštaje, pa se ova dva broja ne mogu porediti.</p>
         </article>
 
         <article className={styles.panel + " " + styles.wide}>
@@ -464,31 +447,19 @@ export default function AdminDashboard() {
           </div>
         </article>
 
-        <article className={styles.panel}>
+        <article className={styles.panel + " " + styles.wide}>
           <div className={styles.panelTitle}><h2>Posećenost po danima</h2><span>UTC</span></div>
           <div className={styles.legend}><span><i />Početna strana</span><span><i className={styles.appLegend} />Aplikacija</span></div>
           <div className={styles.dailyChart}>
-            {overview.product.daily.length === 0 ? <p>Nema podataka.</p> : overview.product.daily.map((row) => (
-              <div className={styles.dayColumn} key={row.day} title={`${dayLabel(row.day)} početna ${row.landingViews}, aplikacija ${row.appOpens}`}>
+            {overview.opens.daily.length === 0 ? <p>Nema podataka.</p> : overview.opens.daily.map((row) => (
+              <div className={styles.dayColumn} key={row.day} title={`${dayLabel(row.day)} početna ${row.landing}, aplikacija ${row.app}`}>
                 <div className={styles.bars}>
-                  <i style={{ height: `${(row.landingViews / maxDaily) * 100}%` }} />
-                  <b style={{ height: `${(row.appOpens / maxDaily) * 100}%` }} />
+                  <i style={{ height: `${(row.landing / maxDaily) * 100}%` }} />
+                  <b style={{ height: `${(row.app / maxDaily) * 100}%` }} />
                 </div>
                 <span>{dayLabel(row.day)}</span>
               </div>
             ))}
-          </div>
-        </article>
-
-        <article className={styles.panel}>
-          <div className={styles.panelTitle}><h2>Izvori i jezici</h2><span>broj događaja</span></div>
-          <div className={styles.twoLists}>
-            <div className={styles.rows}>
-              {Object.entries(overview.product.sources).map(([source, count]) => <div key={source}><span>{source}</span><strong>{formatNumber(count)}</strong></div>)}
-            </div>
-            <div className={styles.rows}>
-              {Object.entries(overview.product.locales).map(([locale, count]) => <div key={locale}><span>{locale.toUpperCase()}</span><strong>{formatNumber(count)}</strong></div>)}
-            </div>
           </div>
         </article>
 
@@ -498,10 +469,10 @@ export default function AdminDashboard() {
             <li>nema identiteta vozača</li>
             <li>nema brojeva kartica ili registracija</li>
             <li>nema vožnje, pauza ni drugog sadržaja kartice</li>
-            <li>nema GPS lokacije ni grada, samo država posete</li>
-            <li>nema IP adrese</li>
+            <li>nema GPS lokacije ni grada, samo država otvaranja</li>
+            <li>nema IP adrese ni oznake posetioca</li>
           </ul>
-          <p className={styles.meta}>Podaci o korišćenju čuvaju se {overview.privacy.productRetentionDays} dana, a tehnički izveštaji {overview.privacy.technicalRetentionDays} dana.</p>
+          <p className={styles.meta}>Brojevi otvaranja čuvaju se {overview.privacy.openRetentionDays} dana, a tehnički izveštaji {overview.privacy.technicalRetentionDays} dana.</p>
         </article>
       </section>
       </div>
