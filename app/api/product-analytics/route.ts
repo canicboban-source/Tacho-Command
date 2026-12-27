@@ -1,3 +1,4 @@
+import { readRequestCountry } from "../../../lib/request-country.js";
 import { readLimitedJson, requestRateAllowed, RequestLimitError } from "../../../lib/request-guards";
 import { lt } from "drizzle-orm";
 import { getDb } from "../../../db";
@@ -38,6 +39,7 @@ export async function POST(request: Request) {
   try {
     const db = await getDb();
     const createdAt = Math.floor(Date.now() / 1000);
+    const country = readRequestCountry(request);
     const cutoff = productAnalyticsRetentionCutoffEpochSeconds(createdAt * 1000);
 
     if (cutoff !== null) {
@@ -51,6 +53,7 @@ export async function POST(request: Request) {
         surface: event.surface,
         locale: event.locale,
         source: event.source,
+        country,
         createdAt,
       })),
     );

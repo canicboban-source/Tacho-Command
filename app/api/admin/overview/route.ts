@@ -1,4 +1,5 @@
 import { summarizeTechnicalAttempts } from "../../../../lib/admin-card-attempts.js";
+import { parseTechnicalDetails } from "../../../../lib/technical-details.js";
 import {
   ADMIN_SESSION_COOKIE,
   readCookieValue,
@@ -26,7 +27,12 @@ type TechnicalRow = Readonly<{
   byte_count?: number | string | null;
   duration_ms?: number | string | null;
   created_at?: number | string | null;
+  details?: string | null;
 }>;
+type CountryRow = Readonly<{ country?: string | null; sessions?: number | string | null; app_sessions?: number | string | null }>;
+
+const WINDOWS = [1, 7, 30, 60];
+const MAX_ATTEMPTS = 500;
 
 const json = (body: unknown, init: ResponseInit = {}) =>
   Response.json(body, {
@@ -70,8 +76,9 @@ export async function GET(request: Request) {
     if (!env.DB) return json({ status: "storage_unavailable" }, { status: 503 });
 
     const now = Math.floor(Date.now() / 1000);
-    const since30 = now - 30 * 24 * 60 * 60;
-    const since14 = now - 14 * 24 * 60 * 60;
+    const requested = Number(new URL(request.url).searchParams.get("days"));
+    const windowDays = WINDOWS.includes(requested) ? requested : 30;
+    const since = now - windowDays * 24 * 60 * 60;
 
     const [
       productSummary,
@@ -82,31 +89,49 @@ export async function GET(request: Request) {
       technicalSummary,
       outcomeCounts,
       recentTechnicalRows,
+      countryRows,
     ] = await Promise.all([
       env.DB.prepare(
         "SELECT COUNT(*) AS total_events, COUNT(DISTINCT visit_id) AS sessions, MAX(created_at) AS last_event_at FROM product_analytics_events WHERE created_at >= ?1",
-      ).bind(since30).first(),
+      ).bind(since).first(),
       env.DB.prepare(
         "SELECT event AS key, COUNT(*) AS count FROM product_analytics_events WHERE created_at >= ?1 GROUP BY event ORDER BY count DESC",
-      ).bind(since30).all(),
+      ).bind(since).all(),
       env.DB.prepare(
         "SELECT source AS key, COUNT(*) AS count FROM product_analytics_events WHERE created_at >= ?1 GROUP BY source ORDER BY count DESC",
-      ).bind(since30).all(),
+      ).bind(since).all(),
       env.DB.prepare(
         "SELECT locale AS key, COUNT(*) AS count FROM product_analytics_events WHERE created_at >= ?1 GROUP BY locale ORDER BY count DESC",
-      ).bind(since30).all(),
+      ).bind(since).all(),
       env.DB.prepare(
         "SELECT strftime('%Y-%m-%d', created_at, 'unixepoch') AS day, SUM(CASE WHEN event = 'landing_view' THEN 1 ELSE 0 END) AS landing_views, SUM(CASE WHEN event = 'app_open' THEN 1 ELSE 0 END) AS app_opens FROM product_analytics_events WHERE created_at >= ?1 GROUP BY day ORDER BY day ASC",
-      ).bind(since14).all(),
+      ).bind(since).all(),
       env.DB.prepare(
         "SELECT COUNT(*) AS total_events, COUNT(DISTINCT COALESCE(attempt_code, session_id)) AS attempts, MAX(created_at) AS last_event_at FROM technical_telemetry_events WHERE created_at >= ?1",
-      ).bind(since30).first(),
+      ).bind(since).first(),
       env.DB.prepare(
         "SELECT outcome AS key, COUNT(*) AS count FROM technical_telemetry_events WHERE created_at >= ?1 GROUP BY outcome ORDER BY count DESC",
-      ).bind(since30).all(),
+      ).bind(since).all(),
       env.DB.prepare(
-        "SELECT event_sequence, attempt_code, event, phase, outcome, error_code, packet_count, byte_count, duration_ms, created_at, stage, last_confirmed_stage, nrc FROM technical_telemetry_events WHERE attempt_code IS NOT NULL AND created_at >= ?1 ORDER BY created_at DESC, id DESC LIMIT 1000",
-      ).bind(since30).all(),
+        // The limit counts attempts, not events: one long card read stores dozens of progress
+        // events, which previously pushed older readings out of the list.
+        `WITH latest AS (
+          SELECT attempt_code AS code, MAX(created_at) AS last_at FROM technical_telemetry_events
+          WHERE attempt_code IS NOT NULL AND created_at >= ?1
+          GROUP BY attempt_code ORDER BY last_at DESC LIMIT ?2
+        ), ranked AS (
+          SELECT event_sequence, attempt_code, event, phase, outcome, error_code, packet_count, byte_count, duration_ms, created_at, stage, last_confirmed_stage, nrc, details, id,
+            ROW_NUMBER() OVER (PARTITION BY attempt_code, event ORDER BY packet_count DESC, id DESC) AS place
+          FROM technical_telemetry_events
+          WHERE created_at >= ?1 AND attempt_code IN (SELECT code FROM latest)
+        )
+        SELECT event_sequence, attempt_code, event, phase, outcome, error_code, packet_count, byte_count, duration_ms, created_at, stage, last_confirmed_stage, nrc, details
+        FROM ranked WHERE event <> 'card_transfer_progress' OR details IS NOT NULL OR place = 1
+        ORDER BY created_at DESC, id DESC`,
+      ).bind(since, MAX_ATTEMPTS).all(),
+      env.DB.prepare(
+        "SELECT country, COUNT(DISTINCT visit_id) AS sessions, COUNT(DISTINCT CASE WHEN surface = 'app' THEN visit_id END) AS app_sessions FROM product_analytics_events WHERE created_at >= ?1 GROUP BY country ORDER BY sessions DESC",
+      ).bind(since).all(),
     ]);
 
     const productEvents = rowsToCounts((eventCounts.results ?? []) as CountRow[]);
@@ -124,7 +149,8 @@ export async function GET(request: Request) {
       nrc: row.nrc == null ? null : numeric(row.nrc),
       packetCount: numeric(row.packet_count),
       byteCount: numeric(row.byte_count),
-      durationMs: numeric(row.duration_ms),
+      durationMs: row.duration_ms == null ? null : numeric(row.duration_ms),
+      details: parseTechnicalDetails(row.details),
       sequence: row.event_sequence ?? null,
       createdAt: numeric(row.created_at),
     })).filter((row) => row.attemptCode && row.createdAt);
@@ -132,7 +158,7 @@ export async function GET(request: Request) {
     return json({
       status: "ready",
       generatedAt: now,
-      windowDays: 30,
+      windowDays,
       product: {
         sessions: numeric(productSummary?.sessions),
         totalEvents: numeric(productSummary?.total_events),
@@ -145,6 +171,11 @@ export async function GET(request: Request) {
         guideClicks: productEvents.connection_guide_click ?? 0,
         localeChanges: productEvents.locale_change ?? 0,
         lastEventAt: numeric(productSummary?.last_event_at) || null,
+        countries: ((countryRows.results ?? []) as CountryRow[]).map((row) => ({
+          country: typeof row.country === "string" ? row.country : null,
+          sessions: numeric(row.sessions),
+          appSessions: numeric(row.app_sessions),
+        })),
         sources: sourceEvents,
         locales: localeEvents,
         daily: ((dailyRows.results ?? []) as DayRow[]).map((row) => ({
@@ -158,8 +189,8 @@ export async function GET(request: Request) {
         totalEvents: numeric(technicalSummary?.total_events),
         lastEventAt: numeric(technicalSummary?.last_event_at) || null,
         outcomes: technicalOutcomes,
-        recent: recentTechnical,
-        attemptDetails: summarizeTechnicalAttempts(recentTechnical, now).slice(0, 150),
+        attemptLimit: MAX_ATTEMPTS,
+        attemptDetails: summarizeTechnicalAttempts(recentTechnical, now).sort((a, b) => b.lastAt - a.lastAt),
       },
       privacy: {
         aggregateOnly: false,

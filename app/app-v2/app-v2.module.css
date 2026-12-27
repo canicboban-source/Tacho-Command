@@ -12,4 +12,7 @@
 .betaNotice { background:#10251f; color:#d7eee3; font-size:13px; }
 .betaNotice details { max-width:840px; margin:auto; padding:0 18px; }
 .betaNotice summary { cursor:pointer; min-height:40px; padding:10px 0; font-weight:650; }
+.betaNotice a { color:#a9e8cc; }
+.consentRow { display:flex; align-items:center; gap:10px; min-height:44px; padding-bottom:12px; cursor:pointer; font-weight:650; }
+.consentRow input { width:20px; height:20px; flex:none; }
 .betaNotice p { margin:0; padding:4px 0 16px; line-height:1.5; color:#b8ccc4; }

@@ -16,10 +16,12 @@ const storageSource=transpile(await readFile(new URL("../lib/technical-telemetry
  .replace('"../db/schema"',JSON.stringify(schemaUrl));
 const {storeTechnicalTelemetry}=await import(dataUrl(storageSource));
 const sequenceMigration = await readFile(new URL("../drizzle/0006_technical_event_sequence.sql", import.meta.url), "utf8");
+const detailsMigration = await readFile(new URL("../drizzle/0007_technical_event_details.sql", import.meta.url), "utf8");
 function database(failAt=-1) {
  const sqlite=new DatabaseSync(":memory:");
  sqlite.exec(`CREATE TABLE technical_telemetry_events (id INTEGER PRIMARY KEY,session_id TEXT,attempt_code TEXT,event TEXT,phase TEXT,outcome TEXT,did TEXT,duration_ms INTEGER,nrc INTEGER,device_family TEXT,error_code TEXT,stage TEXT,last_confirmed_stage TEXT,packet_count INTEGER,byte_count INTEGER,created_at INTEGER)`);
  sqlite.exec(sequenceMigration);
+ sqlite.exec(detailsMigration);
  const client={prepare(sql){return {bind(...params){assert.ok(params.length<=100,"D1 bound parameter limit exceeded");return {sql,params};}};},async batch(statements){
   sqlite.exec("BEGIN");
   try {const results=statements.map((q,i)=>{if(i===failAt)throw new Error("injected write failure");sqlite.prepare(q.sql).run(...q.params);return {results:[],success:true};});sqlite.exec("COMMIT");return results;}

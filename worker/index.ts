@@ -1,4 +1,5 @@
 import { cleanupEmailAuth } from "../lib/email-trial.js";
+import { withRequestCountry } from "../lib/request-country.js";
 import { purgeExpiredTechnicalEvents } from "../lib/retention-cleanup.js";
 /** Cloudflare Worker entry point for the vinext-starter template. */
 import { handleImageOptimization, DEFAULT_DEVICE_SIZES, DEFAULT_IMAGE_SIZES } from "vinext/server/image-optimization";
@@ -64,6 +65,10 @@ const worker = {
           return result.response();
         },
       }, allowedWidths);
+    }
+
+    if (url.pathname === "/api/product-analytics" && request.method === "POST") {
+      return secure(await handler.fetch(withRequestCountry(request), env, ctx));
     }
 
     return secure(await handler.fetch(request, env, ctx));

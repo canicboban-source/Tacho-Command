@@ -29,6 +29,7 @@ test("admin overview exposes anonymous support-code diagnostics without identity
   assert.doesNotMatch(overview, /visit_id AS/);
   assert.doesNotMatch(overview, /session_id AS/);
   assert.match(overview, /attempt_code, event, phase, outcome, error_code, packet_count, byte_count/);
+  assert.match(overview, /parseTechnicalDetails\(row\.details\)/);
   assert.doesNotMatch(overview, /driver_name|card_number|registration|latitude|longitude|raw_bytes/i);
   assert.match(overview, /productRetentionDays:\s*90/);
   assert.match(overview, /technicalRetentionDays:\s*60/);

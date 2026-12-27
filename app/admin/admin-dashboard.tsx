@@ -2,6 +2,8 @@
 
 import { FormEvent, useCallback, useEffect, useMemo, useState } from "react";
 import styles from "./admin.module.css";
+import { type AdminAttempt } from "../../lib/admin-card-attempts.js";
+import { dailyCardResults, describeCountries, explainAttempt, stageLabel, summarizeCardHealth, type Tally } from "../../lib/admin-attempt-insight.js";
 import { formatTachoCommandVersionBadge } from "../../lib/product-version.js";
 
 type Overview = Readonly<{
@@ -22,6 +24,7 @@ type Overview = Readonly<{
     lastEventAt: number | null;
     sources: Readonly<Record<string, number>>;
     locales: Readonly<Record<string, number>>;
+    countries: readonly Readonly<{ country: string | null; sessions: number; appSessions: number }>[];
     daily: readonly Readonly<{ day: string; landingViews: number; appOpens: number }>[];
   }>;
   technical: Readonly<{
@@ -29,25 +32,8 @@ type Overview = Readonly<{
     totalEvents: number;
     lastEventAt: number | null;
     outcomes: Readonly<Record<string, number>>;
-    attemptDetails: readonly Readonly<{
-      attemptCode: string; startedAt: number; lastAt: number;
-      packetCount: number; byteCount: number; stage: string | null;
-      lastConfirmedStage: string | null; errorCode: string | null;
-      nrc: number | null; status: string; kind: "card" | "live"; phase: string | null;
-      diagnostic: Readonly<{code: string; label: string}>;
-      events: readonly Readonly<{event:string; at:number; packetCount:number; stage:string|null; errorCode:string|null}>[];
-    }>[];
-    recent: readonly Readonly<{
-      attemptCode: string;
-      event: string;
-      phase: string;
-      outcome: string;
-      errorCode: string | null;
-      packetCount: number;
-      byteCount: number;
-      durationMs: number;
-      createdAt: number;
-    }>[];
+    attemptLimit: number;
+    attemptDetails: readonly AdminAttempt[];
   }>;
   privacy: Readonly<{
     aggregateOnly: boolean;
@@ -63,6 +49,46 @@ const formatTime = (value: number | null) =>
     ? new Intl.DateTimeFormat("sr-RS", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value * 1000))
     : "Nema podataka";
 
+const formatClock = (value: number) =>
+  new Intl.DateTimeFormat("sr-RS", { timeStyle: "medium" }).format(new Date(value * 1000));
+const formatDuration = (ms: number | null) => {
+  if (ms === null) return "nije zabeleženo";
+  if (ms < 1000) return ms + " ms";
+  const total = Math.round(ms / 1000);
+  return total < 60
+    ? (ms / 1000).toLocaleString("sr-RS", { maximumFractionDigits: 1 }) + " s"
+    : Math.floor(total / 60) + " min " + (total % 60) + " s";
+};
+const formatPercent = (value: number | null) => value === null ? "—" : value + " %";
+const WINDOWS = [[1, "24 sata"], [7, "7 dana"], [30, "30 dana"], [60, "60 dana"]] as const;
+const FILTERS = [["all", "Svi"], ["failed", "Prekinuti"], ["complete", "Uspešni"], ["card", "Kartica"], ["live", "LIVE"]] as const;
+type AttemptFilter = typeof FILTERS[number][0];
+const EVENT_LABELS: Readonly<Record<string, string>> = {
+  connect_start: "Početak povezivanja", transport_ready: "Veza je spremna", tester_present: "Tahograf se javio",
+  did_read: "Pročitana LIVE vrednost", snapshot_complete: "LIVE očitavanje završeno", snapshot_partial: "LIVE očitavanje delimično",
+  error: "Greška", disconnected: "Veza prekinuta",
+  card_preparation_start: "Početak pripreme", card_preparation_progress: "Priprema", card_preparation_error: "Priprema prekinuta",
+  card_read_start: "Početak čitanja kartice", card_transfer_progress: "Prijem paketa", card_transfer_complete: "Prenos završen",
+  card_transfer_error: "Prenos prekinut", card_pipeline_complete: "Kartica obrađena", card_pipeline_error: "Obrada nije uspela",
+};
+const isStopped = (item: AdminAttempt) => ["failed", "no_terminal_event", "transfer_complete"].includes(item.status);
+
+function TallyTable({ title, rows }: Readonly<{ title: string; rows: readonly Tally[] }>) {
+  return (
+    <div>
+      <h3 className={styles.subhead}>{title}</h3>
+      {rows.length === 0 ? <p className={styles.meta}>Još nema podataka.</p> : (
+        <table className={styles.table}>
+          <thead><tr><th scope="col">Naziv</th><th scope="col">Pokušaja</th><th scope="col">Uspelo</th><th scope="col">Stalo</th></tr></thead>
+          <tbody>{rows.slice(0, 12).map((row) => (
+            <tr key={row.key}><th scope="row">{row.key}</th><td>{formatNumber(row.total)}</td><td>{formatNumber(row.complete)}</td><td>{formatNumber(row.failed)}</td></tr>
+          ))}</tbody>
+        </table>
+      )}
+    </div>
+  );
+}
+
 export default function AdminDashboard() {
   const [overview, setOverview] = useState<Overview | null>(null);
   const [mode, setMode] = useState<"loading" | "login" | "ready" | "unavailable">("loading");
@@ -70,25 +96,33 @@ export default function AdminDashboard() {
   const [error, setError] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [selectedAttemptCode, setSelectedAttemptCode] = useState<string | null>(null);
-  const [attemptFilter, setAttemptFilter] = useState<"all" | "failed" | "card" | "live">("all");
+  const [attemptFilter, setAttemptFilter] = useState<AttemptFilter>("all");
+  const [days, setDays] = useState<number>(30);
+  const [codeFilter, setCodeFilter] = useState<string | null>(null);
+  const [search, setSearch] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshFailed, setRefreshFailed] = useState(false);
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (windowDays: number) => {
+    setRefreshing(true);
+    setRefreshFailed(false);
     try {
-      const response = await fetch("/api/admin/overview", { cache: "no-store" });
+      const response = await fetch("/api/admin/overview?days=" + windowDays, { cache: "no-store" });
       if (response.status === 401) {
         setOverview(null);
         setMode("login");
         return;
       }
-      if (!response.ok) {
-        setMode("unavailable");
-        return;
-      }
-      const payload = await response.json() as Overview;
-      setOverview(payload);
+      if (!response.ok) throw new Error("overview unavailable");
+      setOverview(await response.json() as Overview);
+      setDays(windowDays);
       setMode("ready");
     } catch {
-      setMode("unavailable");
+      // Keep the last good numbers on screen; say that they were not refreshed.
+      setRefreshFailed(true);
+      setMode((current) => current === "ready" ? "ready" : "unavailable");
+    } finally {
+      setRefreshing(false);
     }
   }, []);
 
@@ -97,7 +131,7 @@ export default function AdminDashboard() {
 
     const bootstrap = async () => {
       try {
-        const response = await fetch("/api/admin/overview", { cache: "no-store" });
+        const response = await fetch("/api/admin/overview?days=30", { cache: "no-store" });
         if (cancelled) return;
         if (response.status === 401) {
           setOverview(null);
@@ -138,7 +172,7 @@ export default function AdminDashboard() {
         return;
       }
       setKey("");
-      await load();
+      await load(days);
     } catch {
       setError("Admin servis trenutno nije dostupan.");
     } finally {
@@ -156,6 +190,10 @@ export default function AdminDashboard() {
     if (!overview) return 1;
     return Math.max(1, ...overview.product.daily.map((row) => Math.max(row.landingViews, row.appOpens)));
   }, [overview]);
+  const health = useMemo(() => summarizeCardHealth(overview?.technical.attemptDetails ?? []), [overview]);
+  const cardDays = useMemo(() => overview
+    ? dailyCardResults(overview.technical.attemptDetails, Math.max(7, overview.windowDays), overview.generatedAt) : [], [overview]);
+  const countries = useMemo(() => describeCountries(overview?.product.countries ?? []), [overview]);
 
   if (mode === "loading") {
     return <main className={styles.center}><div className={styles.loader}>TachoCommand Admin</div></main>;
@@ -185,26 +223,61 @@ export default function AdminDashboard() {
         <section className={styles.loginCard}>
           <h1>Admin trenutno nije spreman.</h1>
           <p>Auth secret ili analytics storage još nije dostupan na ovom deployment-u.</p>
-          <button type="button" onClick={() => void load()}>Pokušaj ponovo</button>
+          <button type="button" onClick={() => void load(days)}>Pokušaj ponovo</button>
         </section>
       </main>
     );
   }
 
   const attempts = overview.technical.attemptDetails ?? [];
+  const query = search.trim().toUpperCase();
   const visibleAttempts = attempts.filter((item) =>
-    attemptFilter === "all" || (attemptFilter === "failed" ? item.status === "failed" : item.kind === attemptFilter)
-  );
+    (attemptFilter === "all" || (attemptFilter === "failed" ? isStopped(item)
+      : attemptFilter === "complete" ? item.status === "complete" : item.kind === attemptFilter))
+    && (!codeFilter || (item.kind === "card" && isStopped(item) && item.diagnostic.code === codeFilter))
+    && (!query || item.attemptCode.includes(query)));
   const selectedAttempt = visibleAttempts.find((item) => item.attemptCode === selectedAttemptCode) ?? visibleAttempts[0];
-  const statusLabel = (status: string) => status === "partial" ? "Delimično" : status === "complete" ? "Završeno" : status === "failed" ? "Greška" : status === "cancelled" ? "Otkazano" : status === "in_progress" ? "U toku" : status === "transfer_complete" ? "Prenos završen" : "Bez završnog događaja";
+  const statusLabel = (status: string) => status === "partial" ? "Delimično" : status === "complete" ? "Završeno" : status === "failed" ? "Greška" : status === "cancelled" ? "Otkazano" : status === "in_progress" ? "U toku" : status === "transfer_complete" ? "Prenos završen" : "Kraj nije zabeležen";
+  const statusClass = (status: string) => status === "complete" ? styles.statusOk : status === "failed" ? styles.statusFail : styles.statusPending;
+  const stopped = health.failed + health.open;
+  const details = selectedAttempt?.details ?? null;
+  const allRows: readonly (readonly [string, string | null])[] = selectedAttempt ? [
+    ["Trajanje", formatDuration(selectedAttempt.durationMs ?? (selectedAttempt.lastAt - selectedAttempt.startedAt) * 1000)],
+    ["Preneto", (selectedAttempt.byteCount / 1000).toLocaleString("sr-RS", { maximumFractionDigits: 1 }) + " KB"],
+    ["Povezivanje", details?.connectMs != null ? formatDuration(details.connectMs) : null],
+    ["Čekanje prvog paketa", details?.firstPacketMs != null ? formatDuration(details.firstPacketMs) : null],
+    ["Prenos paketa", details?.transferMs != null ? formatDuration(details.transferMs) : null],
+    ["Najduža pauza između paketa", details?.maxPacketGapMs != null ? formatDuration(details.maxPacketGapMs) : null],
+    ["Od poslednjeg paketa do kraja", details?.packetIdleMs != null ? formatDuration(details.packetIdleMs) : null],
+    ["Zatražen / potvrđen paket", details?.ackRequested != null ? details.ackRequested + " / " + (details.ackWritten ?? "—") : null],
+    ["Tahograf tražio čekanje", details?.pendingResponses != null ? details.pendingResponses + "×" : null],
+    ["Bluetooth poruka primljeno", details?.notifications != null ? formatNumber(details.notifications) : null],
+    ["Zanemarenih poruka", details?.ignoredMessages != null ? formatNumber(details.ignoredMessages) : null],
+    ["Slanja na čekanju", details?.queuedWrites != null ? formatNumber(details.queuedWrites) : null],
+    ["Bluetooth veza na kraju", details?.connected != null ? (details.connected ? "povezan" : "prekinuta") : null],
+    ["Odlazak u pozadinu", details?.hiddenCount != null ? details.hiddenCount + "×" : null],
+    ["Verzija aplikacije", details?.appVersion ? details.appVersion + (details.buildSha ? " · " + details.buildSha.slice(0, 12) : "") : null],
+    ["Telefon", details?.phoneModel ?? null],
+    ["Android", details?.androidVersion ?? null],
+    ["Pregledač", details?.browser ?? null],
+    ["Tahograf", details?.tachograph === "other" ? "drugi model" : details?.tachograph ?? null],
+    ["Pročitano dana", details?.daysRead != null ? formatNumber(details.daysRead) : null],
+    ["Nečitljivih dana", details?.unreadableDays != null ? formatNumber(details.unreadableDays) : null],
+  ] : [];
+  const technicalRows = allRows.filter((row) => row[1] !== null);
   const cards = [
-    ["Sesije", overview.product.sessions, "30 dana"],
-    ["Landing views", overview.product.landingViews, "30 dana"],
-    ["App opens", overview.product.appOpens, "30 dana"],
-    ["Demo starts", overview.product.trialStarts, "30 dana"],
-    ["Demo success", overview.product.trialSuccesses, "30 dana"],
-    ["Read attempts", overview.technical.attempts, "30 dana"],
+    ["Očitavanja kartice", formatNumber(health.total), `${formatNumber(health.cancelled)} otkazano, ${formatNumber(health.running)} u toku`],
+    ["Uspešnost", formatPercent(health.successRate), `${formatNumber(health.complete)} uspešnih`],
+    ["Stalo pre kraja", formatNumber(stopped), `${formatNumber(health.failed)} sa greškom, ${formatNumber(health.open)} bez kraja`],
+    ["Tipično trajanje", health.medianDurationMs === null ? "—" : formatDuration(health.medianDurationMs), health.medianPackets === null ? "uspešnog očitavanja" : `oko ${formatNumber(health.medianPackets)} paketa`],
+    ["LIVE povezivanje", formatPercent(health.live.successRate), `${formatNumber(health.live.ok)} od ${formatNumber(health.live.total)}`],
+    ["Posete", formatNumber(overview.product.sessions), `${formatNumber(overview.product.appOpens)} otvaranja aplikacije`],
   ] as const;
+  const maxCardDay = Math.max(1, ...cardDays.map((row) => row.complete + row.stopped));
+  const maxReason = Math.max(1, ...health.reasons.map((row) => row.count));
+  const maxBucket = Math.max(1, ...health.buckets.map((row) => row.count));
+  const dayLabel = (day: string) => day.slice(8) + "." + day.slice(5, 7) + ".";
+  const labelEvery = Math.ceil(cardDays.length / 10);
 
   return (
     <main className={styles.shell}>
@@ -212,45 +285,100 @@ export default function AdminDashboard() {
         <div className={styles.brand}><span>TC</span><div><small>PRIVATE CONTROL PLANE</small><strong>TachoCommand Admin</strong><small>{formatTachoCommandVersionBadge()}</small></div></div>
         <div className={styles.topActions}>
           <span className={styles.safeBadge}>PRIVACY SAFE</span>
-          <button type="button" onClick={() => void load()}>Osveži</button>
+          <button type="button" disabled={refreshing} onClick={() => void load(days)}>{refreshing ? "Učitavam…" : "Osveži"}</button>
           <button type="button" onClick={() => void logout()}>Odjava</button>
         </div>
       </header>
 
-      <section className={styles.hero}>
-        <div>
-          <small>OVERVIEW · POSLEDNJIH {overview.windowDays} DANA</small>
-          <h1>Šta se dešava sa TachoCommand-om.</h1>
-          <p>Jedan read-only pregled landinga, aplikacije i tehničkog zdravlja. Broj sesija nije broj osoba.</p>
+      <section className={styles.controls}>
+        <h1>Očitavanja i greške</h1>
+        <div className={styles.attemptFilters} role="group" aria-label="Period">
+          {WINDOWS.map(([value, label]) => (
+            <button type="button" key={value} aria-pressed={overview.windowDays === value} disabled={refreshing} onClick={() => { setCodeFilter(null); void load(value); }}>{label}</button>
+          ))}
         </div>
-        <div className={styles.health}>
-          <i />
-          <div><span>DATA PIPELINE</span><strong>READY</strong><small>Generisano {formatTime(overview.generatedAt)}</small></div>
-        </div>
+        <p className={styles.meta}>
+          Stanje od {formatTime(overview.generatedAt)}. Poslednji tehnički signal: {formatTime(overview.technical.lastEventAt)}.
+          {" "}Očitavanja sa probne adrese se ne beleže i ne mogu da se pojave ovde.
+        </p>
+        {refreshFailed ? <p className={styles.error} role="alert">Osvežavanje nije uspelo. Prikazani su prethodni podaci.</p> : null}
+        {overview.technical.attempts > attempts.length ? (
+          <p className={styles.meta}>Brojevi o očitavanjima obuhvataju {formatNumber(attempts.length)} najnovijih od {formatNumber(overview.technical.attempts)} pokušaja.</p>
+        ) : null}
       </section>
 
-      <section className={styles.metricGrid}>
+      <div className={refreshing ? styles.stale : undefined}>
+      <section className={styles.metricGrid} aria-label="Ključni brojevi">
         {cards.map(([label, value, hint]) => (
-          <article key={label} className={styles.metricCard}>
-            <span>{label}</span>
-            <strong>{formatNumber(value)}</strong>
-            <small>{hint}</small>
-          </article>
+          <article key={label} className={styles.metricCard}><span>{label}</span><strong>{value}</strong><small>{hint}</small></article>
         ))}
       </section>
 
+      <section className={styles.panelGrid}>
+        <article className={styles.panel + " " + styles.wide}>
+          <div className={styles.panelTitle}><h2>Očitavanja kartice po danima</h2><span>vreme ovog uređaja</span></div>
+          <div className={styles.legend}><span><i className={styles.markOk} />Uspešno</span><span><i className={styles.markStop} />Stalo pre kraja</span></div>
+          <div className={styles.columns}>
+            {cardDays.map((row, index) => (
+              <div className={styles.column} key={row.day} tabIndex={0} role="img" aria-label={`${dayLabel(row.day)} uspešno ${row.complete}, stalo ${row.stopped}`}>
+                <div className={styles.stack}>
+                  {row.stopped > 0 ? <b className={styles.markStop} style={{ height: `${(row.stopped / maxCardDay) * 100}%` }} /> : null}
+                  {row.complete > 0 ? <b className={styles.markOk} style={{ height: `${(row.complete / maxCardDay) * 100}%` }} /> : null}
+                </div>
+                <span className={styles.tick}>{index % labelEvery === 0 ? dayLabel(row.day) : ""}</span>
+                <span className={styles.tip}><strong>{dayLabel(row.day)}</strong><span>{row.complete} uspešno</span><span>{row.stopped} stalo</span></span>
+              </div>
+            ))}
+          </div>
+        </article>
+
+        <article className={styles.panel}>
+          <div className={styles.panelTitle}><h2>Zašto očitavanja staju</h2><span>{formatNumber(stopped)} ukupno</span></div>
+          {health.reasons.length === 0 ? <p className={styles.meta}>U ovom periodu nijedno očitavanje kartice nije stalo.</p> : (
+            <ul className={styles.reasons}>{health.reasons.map((row) => (
+              <li key={row.code}>
+                <button type="button" aria-pressed={codeFilter === row.code} onClick={() => {
+                  setCodeFilter(codeFilter === row.code ? null : row.code); setAttemptFilter("all"); setSearch(""); setSelectedAttemptCode(null);
+                }}>
+                  <span className={styles.reasonText}>{row.label}</span><strong>{formatNumber(row.count)}</strong>
+                  <i style={{ width: `${(row.count / maxReason) * 100}%` }} />
+                  <small>Kod {row.code} · obično posle {formatNumber(row.medianPackets ?? 0)} paketa · poslednji put {formatTime(row.lastAt)}</small>
+                </button>
+              </li>
+            ))}</ul>
+          )}
+          <p className={styles.meta}>Izaberi razlog da vidiš samo ta očitavanja u listi ispod.</p>
+        </article>
+
+        <article className={styles.panel}>
+          <div className={styles.panelTitle}><h2>Na kom paketu staju</h2><span>broj očitavanja</span></div>
+          <div className={styles.buckets}>
+            {health.buckets.map((row) => (
+              <div key={row.label}><span>{row.label}</span><div><i style={{ width: `${(row.count / maxBucket) * 100}%` }} /></div><strong>{formatNumber(row.count)}</strong></div>
+            ))}
+          </div>
+          <p className={styles.meta}>
+            {health.withDetails > 0
+              ? `Ekran se ugasio ili je aplikacija napuštena u ${formatNumber(health.backgrounded)} od ${formatNumber(health.withDetails)} očitavanja koja imaju detaljan izveštaj.`
+              : "Podatak o ugašenom ekranu i napuštenoj aplikaciji postoji samo za očitavanja sa verzijom 2026.12.27-beta.1 ili novijom."}
+          </p>
+        </article>
+      </section>
 
       <section className={styles.diagnosticPanel}>
-        <div className={styles.panelTitle}><div><small>DIJAGNOSTIKA</small><h2>Lista pokušaja</h2></div><span>Bez ličnih podataka</span></div>
-        <p className={styles.meta}>Izaberi pokušaj da vidiš tok, broj paketa i zabeleženi tehnički signal. Brojčani kod opisuje signal; TC oznaka povezuje događaje.</p>
-        <div className={styles.attemptFilters} aria-label="Filter pokušaja">
-          {([["all", "Svi"], ["failed", "Greške"], ["card", "Kartica"], ["live", "LIVE"]] as const).map(([value, label]) =>
-            <button type="button" key={value} aria-pressed={attemptFilter === value} onClick={() => setAttemptFilter(value)}>{label}</button>
-          )}
+        <div className={styles.panelTitle}><h2>Lista pokušaja</h2><span>{formatNumber(visibleAttempts.length)} prikazano</span></div>
+        <div className={styles.listControls}>
+          <div className={styles.attemptFilters} role="group" aria-label="Filter pokušaja">
+            {FILTERS.map(([value, label]) =>
+              <button type="button" key={value} aria-pressed={attemptFilter === value} onClick={() => setAttemptFilter(value)}>{label}</button>
+            )}
+            {codeFilter ? <button type="button" aria-pressed="true" onClick={() => setCodeFilter(null)}>Kod {codeFilter} ×</button> : null}
+          </div>
+          <label className={styles.search}>TC oznaka <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="TC-" /></label>
         </div>
         <div className={styles.diagnosticWorkspace}>
           <div className={styles.attemptList} aria-label="Pokušaji">
-            {visibleAttempts.length === 0 ? <p>Nema pokušaja za izabrani filter.</p> : visibleAttempts.map((attempt) => (
+            {visibleAttempts.length === 0 ? <p>Nema pokušaja za izabrani period i filter.</p> : visibleAttempts.map((attempt) => (
               <button
                 type="button" key={attempt.attemptCode}
                 className={styles.attemptPick}
@@ -258,7 +386,7 @@ export default function AdminDashboard() {
                 onClick={() => setSelectedAttemptCode(attempt.attemptCode)}
               >
                 <span className={styles.pickTop}><b className={styles.diagnosticCode}>{attempt.diagnostic.code}</b><strong>{attempt.diagnostic.label}</strong></span>
-                <span className={styles.pickMeta}>{attempt.kind === "card" ? "Kartica" : "LIVE"} · {statusLabel(attempt.status)} · {formatNumber(attempt.packetCount)} paketa</span>
+                <span className={styles.pickMeta}>{attempt.kind === "card" ? `Kartica · ${formatNumber(attempt.packetCount)} paketa` : "LIVE"} · {statusLabel(attempt.status)}{attempt.details?.phoneModel ? " · " + attempt.details.phoneModel : ""}</span>
                 <span className={styles.pickMeta}>{formatTime(attempt.lastAt)} · {attempt.attemptCode}</span>
                 {["099", "037"].includes(attempt.diagnostic.code) && (
                   <span className={styles.pickMeta}>Signal: {attempt.errorCode ?? "nije zabeležen"} · Poslednja faza: {attempt.lastConfirmedStage ?? attempt.stage ?? attempt.phase ?? "nije zabeležena"}</span>
@@ -269,23 +397,25 @@ export default function AdminDashboard() {
           <div className={styles.attemptDetail}>
             {selectedAttempt ? <>
               <div className={styles.attemptHead}>
-                <div><small>DIJAGNOSTIČKI KOD</small><h3><span className={styles.diagnosticCode}>{selectedAttempt.diagnostic.code}</span> {selectedAttempt.diagnostic.label}</h3></div>
-                <span className={selectedAttempt.status === "complete" ? styles.statusOk : selectedAttempt.status === "failed" ? styles.statusFail : styles.statusPending}>{statusLabel(selectedAttempt.status)}</span>
+                <h3><span className={styles.diagnosticCode}>{selectedAttempt.diagnostic.code}</span> {selectedAttempt.diagnostic.label}</h3>
+                <span className={statusClass(selectedAttempt.status)}>{statusLabel(selectedAttempt.status)}</span>
               </div>
-              <p className={styles.meta}>Pokušaj {selectedAttempt.attemptCode} · {selectedAttempt.kind === "card" ? "Očitavanje kartice" : "LIVE očitavanje"}</p>
-              <div className={styles.attemptFacts}>
-                <span><b>{formatNumber(selectedAttempt.packetCount)}</b> paketa</span>
-                <span><b>{(selectedAttempt.byteCount / 1000).toLocaleString("sr-RS", { maximumFractionDigits: 1 })} KB</b> preneto</span>
-                <span><b>{formatTime(selectedAttempt.startedAt)}</b> početak</span>
-                <span><b>{formatTime(selectedAttempt.lastAt)}</b> poslednji signal</span>
-              </div>
-              <p className={styles.attemptReason}>Signal: <b>{selectedAttempt.errorCode ?? "nije zabeležen"}</b>{selectedAttempt.nrc != null ? " · NRC 0x" + selectedAttempt.nrc.toString(16).padStart(2, "0").toUpperCase() : ""}</p>
-              <p className={styles.meta}>Faza: {selectedAttempt.stage ?? selectedAttempt.phase ?? "nije zabeležena"} · poslednja potvrđena: {selectedAttempt.lastConfirmedStage ?? "nije zabeležena"}</p>
+              <p className={styles.meta}>{selectedAttempt.attemptCode} · {selectedAttempt.kind === "card" ? "Očitavanje kartice" : "LIVE povezivanje"} · početak {formatTime(selectedAttempt.startedAt)}</p>
+              <h4>Šta se desilo</h4>
+              <ul className={styles.facts}>{explainAttempt(selectedAttempt).map((fact) => <li key={fact}>{fact}</li>)}</ul>
+              <p className={styles.meta}>
+                Stalo na koraku: {stageLabel(selectedAttempt.stage)} · poslednji potvrđen: {stageLabel(selectedAttempt.lastConfirmedStage)} · signal: {selectedAttempt.errorCode ?? "nije zabeležen"}
+              </p>
+              <h4>Tehnički podaci</h4>
+              <dl className={styles.specs}>{technicalRows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
               <h4>Tok događaja</h4>
               <ol className={styles.eventTimeline}>{selectedAttempt.events.slice().reverse().map((item, index) =>
-                <li key={item.event + item.at + index}><time>{formatTime(item.at)}</time><span>{item.event} · {formatNumber(item.packetCount)} paketa{item.stage ? " · " + item.stage : ""}</span></li>
+                <li key={item.event + item.at + index}>
+                  <time>{item.elapsedMs !== null ? "+" + formatDuration(item.elapsedMs) : formatClock(item.at)}</time>
+                  <span>{EVENT_LABELS[item.event] ?? item.event}{item.packetCount > 0 ? " · " + formatNumber(item.packetCount) + " paketa" : ""}{item.stage ? " · " + stageLabel(item.stage) : ""}{item.errorCode ? " · " + item.errorCode : ""}</span>
+                </li>
               )}</ol>
-              <p className={styles.meta}>Tehnički signal ne dokazuje fizički uzrok prekida. Ako nema završnog događaja, status ostaje nepotvrđen.</p>
+              <p className={styles.meta}>Datum i sat su vreme prijema na serveru. Ako je telefon bio bez interneta, izveštaj stiže kasnije.</p>
             </> : <p>Izaberi pokušaj sa liste.</p>}
           </div>
         </div>
@@ -293,72 +423,85 @@ export default function AdminDashboard() {
 
       <section className={styles.panelGrid}>
         <article className={styles.panel}>
-          <div className={styles.panelTitle}><div><small>TRAFFIC</small><h2>14 dana</h2></div><span>Landing / App</span></div>
+          <div className={styles.panelTitle}><h2>Države</h2><span>broj poseta</span></div>
+          {countries.rows.length === 0 ? <p className={styles.meta}>Država se beleži tek od verzije 2026.12.27-beta.1.</p> : <>
+            <div className={styles.split}><span><strong>{formatNumber(countries.eu)}</strong> iz EU</span><span><strong>{formatNumber(countries.outsideEu)}</strong> van EU</span></div>
+            <table className={styles.table}>
+              <thead><tr><th scope="col">Država</th><th scope="col">Posete</th><th scope="col">Aplikacija</th></tr></thead>
+              <tbody>{countries.rows.slice(0, 25).map((row) => (
+                <tr key={row.country}><th scope="row">{row.name}</th><td>{formatNumber(row.sessions)}</td><td>{formatNumber(row.appSessions)}</td></tr>
+              ))}</tbody>
+            </table>
+          </>}
+          {countries.unknown > 0 ? <p className={styles.meta}>Bez zabeležene države: {formatNumber(countries.unknown)}.</p> : null}
+        </article>
+
+        <article className={styles.panel}>
+          <div className={styles.panelTitle}><h2>Put do aplikacije</h2><span>broj događaja</span></div>
+          <div className={styles.rows}>
+            <div><span>Otvorena početna strana</span><strong>{formatNumber(overview.product.landingViews)}</strong></div>
+            <div><span>Klik na „Otvori aplikaciju“</span><strong>{formatNumber(overview.product.openAppClicks)}</strong></div>
+            <div><span>Otvoren vodič</span><strong>{formatNumber(overview.product.guideClicks)}</strong></div>
+            <div><span>Otvorena aplikacija</span><strong>{formatNumber(overview.product.appOpens)}</strong></div>
+            <div><span>Pokušaj čitanja kartice</span><strong>{formatNumber(health.total)}</strong></div>
+            <div><span>Uspešno pročitana kartica</span><strong>{formatNumber(health.complete)}</strong></div>
+          </div>
+          <p className={styles.meta}>Jedna poseta nije isto što i jedna osoba.</p>
+        </article>
+
+        <article className={styles.panel + " " + styles.wide}>
+          <div className={styles.panelTitle}><h2>Telefoni, tahografi i verzije</h2><span>očitavanja kartice</span></div>
+          <div className={styles.tallyGrid}>
+            <TallyTable title="Telefon" rows={health.phones} />
+            <TallyTable title="Tahograf" rows={health.tachographs} />
+            <TallyTable title="Android" rows={health.androids} />
+            <TallyTable title="Pregledač" rows={health.browsers} />
+            <TallyTable title="Verzija aplikacije" rows={health.versions} />
+          </div>
+          <p className={styles.meta}>Telefon, Android, pregledač i tahograf vide se samo kod vozača koji su uključili proširenu dijagnostiku.</p>
+        </article>
+
+        <article className={styles.panel}>
+          <div className={styles.panelTitle}><h2>Posećenost po danima</h2><span>UTC</span></div>
+          <div className={styles.legend}><span><i />Početna strana</span><span><i className={styles.appLegend} />Aplikacija</span></div>
           <div className={styles.dailyChart}>
-            {overview.product.daily.length === 0 ? <p>Nema analytics podataka.</p> : overview.product.daily.map((row) => (
-              <div className={styles.dayColumn} key={row.day} title={`${row.day}: landing ${row.landingViews}, app ${row.appOpens}`}>
+            {overview.product.daily.length === 0 ? <p>Nema podataka.</p> : overview.product.daily.map((row) => (
+              <div className={styles.dayColumn} key={row.day} title={`${dayLabel(row.day)} početna ${row.landingViews}, aplikacija ${row.appOpens}`}>
                 <div className={styles.bars}>
-                  <i style={{ height: `${Math.max(3, (row.landingViews / maxDaily) * 100)}%` }} />
-                  <b style={{ height: `${Math.max(3, (row.appOpens / maxDaily) * 100)}%` }} />
+                  <i style={{ height: `${(row.landingViews / maxDaily) * 100}%` }} />
+                  <b style={{ height: `${(row.appOpens / maxDaily) * 100}%` }} />
                 </div>
-                <span>{row.day.slice(5)}</span>
+                <span>{dayLabel(row.day)}</span>
               </div>
             ))}
           </div>
-          <div className={styles.legend}><span><i />Landing</span><span><i className={styles.appLegend} />App</span></div>
         </article>
 
         <article className={styles.panel}>
-          <div className={styles.panelTitle}><div><small>FUNNEL</small><h2>Akcije</h2></div></div>
-          <div className={styles.rows}>
-            <div><span>Open app klik</span><strong>{formatNumber(overview.product.openAppClicks)}</strong></div>
-            <div><span>Vodič otvoren</span><strong>{formatNumber(overview.product.guideClicks)}</strong></div>
-            <div><span>Demo start</span><strong>{formatNumber(overview.product.trialStarts)}</strong></div>
-            <div><span>Demo success</span><strong>{formatNumber(overview.product.trialSuccesses)}</strong></div>
-            <div><span>Demo error</span><strong>{formatNumber(overview.product.trialErrors)}</strong></div>
+          <div className={styles.panelTitle}><h2>Izvori i jezici</h2><span>broj događaja</span></div>
+          <div className={styles.twoLists}>
+            <div className={styles.rows}>
+              {Object.entries(overview.product.sources).map(([source, count]) => <div key={source}><span>{source}</span><strong>{formatNumber(count)}</strong></div>)}
+            </div>
+            <div className={styles.rows}>
+              {Object.entries(overview.product.locales).map(([locale, count]) => <div key={locale}><span>{locale.toUpperCase()}</span><strong>{formatNumber(count)}</strong></div>)}
+            </div>
           </div>
         </article>
 
-        <article className={styles.panel}>
-          <div className={styles.panelTitle}><div><small>ACQUISITION</small><h2>Izvori</h2></div></div>
-          <div className={styles.rows}>
-            {Object.entries(overview.product.sources).length === 0 ? <p>Nema podataka.</p> : Object.entries(overview.product.sources).map(([source, count]) => (
-              <div key={source}><span>{source}</span><strong>{formatNumber(count)}</strong></div>
-            ))}
-          </div>
-        </article>
-
-        <article className={styles.panel}>
-          <div className={styles.panelTitle}><div><small>LANGUAGE</small><h2>Jezici</h2></div></div>
-          <div className={styles.rows}>
-            {Object.entries(overview.product.locales).length === 0 ? <p>Nema podataka.</p> : Object.entries(overview.product.locales).map(([locale, count]) => (
-              <div key={locale}><span>{locale.toUpperCase()}</span><strong>{formatNumber(count)}</strong></div>
-            ))}
-          </div>
-        </article>
-
-        <article className={styles.panel}>
-          <div className={styles.panelTitle}><div><small>TECHNICAL TELEMETRY</small><h2>Zdravlje očitavanja</h2></div><span>{formatNumber(overview.technical.totalEvents)} događaja</span></div>
-          <div className={styles.rows}>
-            {Object.entries(overview.technical.outcomes).length === 0 ? <p>Nema podataka.</p> : Object.entries(overview.technical.outcomes).map(([outcome, count]) => (
-              <div key={outcome}><span>{outcome}</span><strong>{formatNumber(count)}</strong></div>
-            ))}
-          </div>
-          <p className={styles.meta}>Poslednji tehnički događaj: {formatTime(overview.technical.lastEventAt)}</p>
-        </article>
-
-        <article className={styles.panel}>
-          <div className={styles.panelTitle}><div><small>PRIVACY BOUNDARY</small><h2>Šta ovde ne postoji</h2></div></div>
+        <article className={styles.panel + " " + styles.wide}>
+          <div className={styles.panelTitle}><h2>Šta ovde ne postoji</h2></div>
           <ul className={styles.privacyList}>
             <li>nema identiteta vozača</li>
             <li>nema brojeva kartica ili registracija</li>
-            <li>nema GPS lokacije</li>
-            <li>nema raw tahografskih podataka</li>
-            <li>nema IP / user-agent evidencije u product analytics tabeli</li>
+            <li>nema vožnje, pauza ni drugog sadržaja kartice</li>
+            <li>nema GPS lokacije ni grada, samo država posete</li>
+            <li>nema IP adrese</li>
           </ul>
-          <p className={styles.meta}>Product analytics {overview.privacy.productRetentionDays} dana · technical telemetry {overview.privacy.technicalRetentionDays} dana.</p>
+          <p className={styles.meta}>Podaci o korišćenju čuvaju se {overview.privacy.productRetentionDays} dana, a tehnički izveštaji {overview.privacy.technicalRetentionDays} dana.</p>
         </article>
       </section>
+      </div>
     </main>
   );
 }
