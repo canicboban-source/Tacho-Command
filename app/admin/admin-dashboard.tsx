@@ -59,6 +59,7 @@ const formatDuration = (ms: number | null) => {
     ? (ms / 1000).toLocaleString("sr-RS", { maximumFractionDigits: 1 }) + " s"
     : Math.floor(total / 60) + " min " + (total % 60) + " s";
 };
+const hex = (value: number) => "0x" + value.toString(16).padStart(2, "0").toUpperCase();
 const formatPercent = (value: number | null) => value === null ? "—" : value + " %";
 const WINDOWS = [[1, "24 sata"], [7, "7 dana"], [30, "30 dana"], [60, "60 dana"]] as const;
 const FILTERS = [["all", "Svi"], ["failed", "Prekinuti"], ["complete", "Uspešni"], ["card", "Kartica"], ["live", "LIVE"]] as const;
@@ -79,9 +80,9 @@ function TallyTable({ title, rows }: Readonly<{ title: string; rows: readonly Ta
       <h3 className={styles.subhead}>{title}</h3>
       {rows.length === 0 ? <p className={styles.meta}>Još nema podataka.</p> : (
         <table className={styles.table}>
-          <thead><tr><th scope="col">Naziv</th><th scope="col">Pokušaja</th><th scope="col">Uspelo</th><th scope="col">Stalo</th></tr></thead>
+          <thead><tr><th scope="col">Naziv</th><th scope="col">Pokušaja</th><th scope="col">Stalo</th><th scope="col">Uspešnost</th></tr></thead>
           <tbody>{rows.slice(0, 12).map((row) => (
-            <tr key={row.key}><th scope="row">{row.key}</th><td>{formatNumber(row.total)}</td><td>{formatNumber(row.complete)}</td><td>{formatNumber(row.failed)}</td></tr>
+            <tr key={row.key}><th scope="row">{row.key}</th><td>{formatNumber(row.total)}</td><td>{formatNumber(row.failed)}</td><td>{formatPercent(row.complete + row.failed ? Math.round(row.complete / (row.complete + row.failed) * 100) : null)}</td></tr>
           ))}</tbody>
         </table>
       )}
@@ -256,6 +257,14 @@ export default function AdminDashboard() {
     ["Slanja na čekanju", details?.queuedWrites != null ? formatNumber(details.queuedWrites) : null],
     ["Bluetooth veza na kraju", details?.connected != null ? (details.connected ? "povezan" : "prekinuta") : null],
     ["Odlazak u pozadinu", details?.hiddenCount != null ? details.hiddenCount + "×" : null],
+    ["Vezu prekinuo", details?.endedBy ? (details.endedBy === "tachograph" ? "tahograf" : "prekid signala") : null],
+    ["Poslednji odgovor tahografa", details?.lastResponseSid != null ? hex(details.lastResponseSid) + (details.lastResponseNrc != null ? " / kod " + hex(details.lastResponseNrc) : "") : null],
+    ["Čekanja na dozvolu za slanje", details?.creditWaits != null ? details.creditWaits + "×" : null],
+    ["Zastoja dužih od 2 s", details?.slowGaps != null ? details.slowGaps + "×" : null],
+    ["Prosek po paketu", details?.transferMs != null && selectedAttempt.packetCount > 1 ? formatDuration(Math.round(details.transferMs / (selectedAttempt.packetCount - 1))) : null],
+    ["Pokušaj u poseti", details?.attemptInVisit != null ? details.attemptInVisit + "." : null],
+    ["Baterija", details?.batteryPercent != null ? "oko " + details.batteryPercent + " %" + (details.charging ? ", puni se" : "") : null],
+    ["Mreža", details?.online != null ? (details.online ? details.network ?? "povezan" : "bez interneta") : null],
     ["Zaključavanje ekrana", details?.screenLock ? ({ held: "radilo", released: "prekinuto", refused: "odbijeno", unsupported: "nije podržano" })[details.screenLock] : null],
     ["Verzija aplikacije", details?.appVersion ? details.appVersion + (details.buildSha ? " · " + details.buildSha.slice(0, 12) : "") : null],
     ["Telefon", details?.phoneModel ?? null],
@@ -459,7 +468,7 @@ export default function AdminDashboard() {
             <TallyTable title="Pregledač" rows={health.browsers} />
             <TallyTable title="Verzija aplikacije" rows={health.versions} />
           </div>
-          <p className={styles.meta}>Telefon, Android, pregledač i tahograf vide se samo kod vozača koji su uključili proširenu dijagnostiku.</p>
+          <p className={styles.meta}>Telefon, Android, pregledač, baterija, mreža i tahograf vide se samo kod vozača koji su uključili proširenu dijagnostiku.</p>
         </article>
 
         <article className={styles.panel}>

@@ -3,11 +3,11 @@ import fs from "node:fs";
 import test from "node:test";
 import { DatabaseSync } from "node:sqlite";
 import { classifyTachographModel, parseTechnicalDetails, sanitizeTechnicalDetails, transportTechnicalDetails, withoutConsentedDetails } from "../lib/technical-details.js";
-import { collectPhoneDetails, EXTENDED_DIAGNOSTICS_KEY, readExtendedDiagnosticsConsent, writeExtendedDiagnosticsConsent } from "../lib/extended-diagnostics.js";
+import { collectPhoneDetails, currentPhoneState, EXTENDED_DIAGNOSTICS_KEY, readExtendedDiagnosticsConsent, writeExtendedDiagnosticsConsent } from "../lib/extended-diagnostics.js";
 import { extendedDiagnosticsCopy } from "../lib/extended-diagnostics-copy.js";
 import { createAppV2CardTelemetry } from "../lib/app-v2-card-telemetry.js";
 import { sanitizeTechnicalTelemetryBatch } from "../lib/technical-telemetry.js";
-import { postTechnicalTelemetry, removeConsentedDetailsFromQueue } from "../lib/technical-telemetry-client.js";
+import { clearReadMarker, flushQueuedTechnicalTelemetry, postTechnicalTelemetry, recoverReadMarker, removeConsentedDetailsFromQueue, saveReadMarker } from "../lib/technical-telemetry-client.js";
 import { summarizeTechnicalAttempts } from "../lib/admin-card-attempts.js";
 import { dailyCardResults, describeCountries, explainAttempt, summarizeCardHealth } from "../lib/admin-attempt-insight.js";
 import { readRequestCountry, withRequestCountry } from "../lib/request-country.js";
@@ -181,4 +181,34 @@ test("the opt-in and the privacy text exist in every supported language", () => 
     const text = JSON.stringify(legalCopy[locale].privacy);
     assert.match(text, /Cloudflare/); assert.match(text, /GPS/); assert.match(text, /TC/);
   }
+});
+
+test("the report tells a transfer closed by the tachograph from a lost link", () => {
+  const events = [{ ms: 1, event: "server_credit:wait" }, { ms: 2, event: "ddp:response", sid: 127, nrc: 120 }];
+  const report = (last, errorCode = "x") => transportTechnicalDetails({ errorCode, events: [...events, last] });
+  const closed = report({ ms: 3, event: "server_credit:received", count: 255 });
+  assert.equal(closed.endedBy, "tachograph"); assert.equal(closed.lastResponseSid, 127); assert.equal(closed.lastResponseNrc, 120); assert.equal(closed.creditWaits, 1);
+  assert.equal(report({ ms: 3, event: "gatt:disconnected" }).endedBy, "link");
+  assert.equal(report({ ms: 3, event: "gatt:disconnected" }, "cancelled").endedBy, null);
+  assert.equal(report({ ms: 3, event: "server_credit:received", count: 4 }).endedBy, null);
+});
+
+test("a killed page still reports the exact last packet on the next visit, a finished read does not", async () => {
+  const storage = memoryStorage(); const sent = [];
+  const make = () => createAppV2CardTelemetry({ cryptoImpl, documentImpl: null, postTelemetry: async () => ({ status: "accepted" }),
+    attemptInVisit: 2, previousAttempt: "TC-AAAAAA", marker: { save: (event) => saveReadMarker(event, storage), clear: () => clearReadMarker(storage) } });
+  const killed = make();
+  for (let packet = 1; packet <= 57; packet += 1) killed.progress({ submessages: packet, byteLength: packet * 250 });
+  assert.equal(recoverReadMarker(storage), true); assert.equal(recoverReadMarker(storage), false);
+  await flushQueuedTechnicalTelemetry({ storage, fetchImpl: async (_, init) => { sent.push(...JSON.parse(init.body).events); return Response.json({ status: "accepted", accepted: 1 }, { status: 202 }); } });
+  assert.equal(sent.length, 1); assert.equal(sent[0].packetCount, 57); assert.equal(sent[0].details.previousAttempt, "TC-AAAAAA");
+  const finished = make(); finished.progress({ submessages: 5, byteLength: 1250 }); finished.transportComplete(); await finished.finish({ status: "accepted" });
+  assert.equal(recoverReadMarker(storage), false);
+});
+
+test("battery and network are rounded, optional and dropped with the opt-in", () => {
+  const state = currentPhoneState({ level: 0.17, charging: false }, { onLine: true, connection: { effectiveType: "4g" } });
+  assert.deepEqual(state, { batteryPercent: 20, charging: false, online: true, network: "4g" });
+  assert.deepEqual(currentPhoneState(null, {}), {});
+  assert.equal(withoutConsentedDetails(state), null);
 });
