@@ -3,7 +3,10 @@ export type TechnicalDetails = Readonly<Partial<{
   connectMs: number; firstPacketMs: number; transferMs: number; maxPacketGapMs: number;
   packetIdleMs: number; notificationIdleMs: number; notifications: number; ignoredMessages: number;
   pendingResponses: number; serverCredits: number; queuedWrites: number; activeWrite: "credit" | "command";
-  ackRequested: number; ackWritten: number; connected: boolean; hiddenCount: number; pageClosed: boolean;
+  ackRequested: number; ackWritten: number; connected: boolean; hiddenCount: number; pageClosed: boolean; screenLock: "held" | "released" | "refused" | "unsupported";
+  endedBy: "tachograph" | "link"; lastResponseSid: number; lastResponseNrc: number; creditWaits: number;
+  slowGaps: number; attemptInVisit: number; previousAttempt: string;
+  batteryPercent: number; charging: boolean; online: boolean; network: string;
   phoneModel: string; androidVersion: string; browser: string; tachograph: string;
   daysRead: number; unreadableDays: number;
 }>>;

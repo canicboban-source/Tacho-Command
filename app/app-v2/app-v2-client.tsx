@@ -24,7 +24,7 @@ import { createAppV2CardTelemetry } from "../../lib/app-v2-card-telemetry.js";
 import { runAppV2FieldLiveRead } from "../../lib/app-v2-field-live-adapter.js";
 import { phoneTimeZone, projectCardTimelineForPhone } from "../../lib/app-v2-phone-timeline.js";
 import { calendarCardPeriod } from "../../lib/card-period.js";
-import { collectPhoneDetails, readExtendedDiagnosticsConsent, writeExtendedDiagnosticsConsent } from "../../lib/extended-diagnostics.js";
+import { collectPhoneDetails, currentPhoneState, openBattery, type PhoneBattery, readExtendedDiagnosticsConsent, writeExtendedDiagnosticsConsent } from "../../lib/extended-diagnostics.js";
 import { removeConsentedDetailsFromQueue } from "../../lib/technical-telemetry-client.js";
 import ExtendedDiagnosticsConsent from "./extended-diagnostics-consent";
 import styles from "./app-v2.module.css";
@@ -127,14 +127,19 @@ export default function AppV2Client() {
   const liveRefreshTimerRef = useRef<number | null>(null);
   const udsMonitorBusyRef = useRef(false);
   const cardReadBusyRef = useRef(false);
+  const screenLockRef = useRef<"held" | "released" | "refused" | "unsupported" | null>(null);
   const [extendedGranted, setExtendedGranted] = useState(false);
   const extendedGrantedRef = useRef(false);
+  const batteryRef = useRef<PhoneBattery | null>(null);
+  const attemptsInVisitRef = useRef(0);
+  const previousAttemptRef = useRef<string | null>(null);
   const phoneDetailsRef = useRef<Readonly<Record<string, unknown>>>({});
 
   const applyExtendedConsent = (granted: boolean) => {
     extendedGrantedRef.current = granted;
     setExtendedGranted(granted);
-    if (!granted) { phoneDetailsRef.current = {}; return; }
+    if (!granted) { phoneDetailsRef.current = {}; batteryRef.current = null; return; }
+    void openBattery().then((battery) => { if (extendedGrantedRef.current) batteryRef.current = battery; });
     void collectPhoneDetails().then((details) => {
       if (extendedGrantedRef.current) phoneDetailsRef.current = details ?? {};
     });
@@ -145,7 +150,8 @@ export default function AppV2Client() {
     if (!granted) removeConsentedDetailsFromQueue();
     return granted;
   };
-  const extendedDetails = () => extendedGrantedRef.current ? phoneDetailsRef.current : null;
+  const extendedDetails = () => extendedGrantedRef.current
+    ? { ...phoneDetailsRef.current, ...currentPhoneState(batteryRef.current) } : null;
 
   useEffect(() => {
     queueMicrotask(() => { if (readExtendedDiagnosticsConsent()) applyExtendedConsent(true); });
@@ -179,12 +185,13 @@ export default function AppV2Client() {
       requesting = true;
       try {
         const next = await navigator.wakeLock?.request("screen");
-        if (!next) return;
+        if (!next) { screenLockRef.current = "unsupported"; return; }
         if (closed) { await next.release(); return; }
         lock = next;
+        screenLockRef.current = "held";
         setScreenAwake(true);
-        next.addEventListener("release", () => { lock = null; if (!closed) setScreenAwake(false); }, { once: true });
-      } catch { if (!closed) setScreenAwake(false); }
+        next.addEventListener("release", () => { lock = null; if (!closed) { screenLockRef.current = "released"; setScreenAwake(false); } }, { once: true });
+      } catch { if (!closed) { screenLockRef.current = "refused"; setScreenAwake(false); } }
       finally { requesting = false; }
     };
     const visible = () => { void acquire(); };
@@ -389,7 +396,11 @@ export default function AppV2Client() {
     if (cardSession.busy || cardReadBusyRef.current || liveOpeningRef.current) return;
     trackGa4("card_read_start");
     const transport = liveTransportRef.current;
-    const telemetry = createAppV2CardTelemetry({ preparing: true, extendedDetails, deviceName: transport?.deviceLabel ?? null });
+    screenLockRef.current = null;
+    attemptsInVisitRef.current += 1;
+    const telemetry = createAppV2CardTelemetry({ preparing: true, extendedDetails, screenLock: () => screenLockRef.current,
+      attemptInVisit: attemptsInVisitRef.current, previousAttempt: previousAttemptRef.current, deviceName: transport?.deviceLabel ?? null });
+    previousAttemptRef.current = telemetry?.attemptCode ?? null;
     setCardAttemptCode(telemetry?.attemptCode ?? null);
     if (!transport || transport.isConnected?.() === false) {
       trackGa4("card_read_error");
