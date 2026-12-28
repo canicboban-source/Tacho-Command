@@ -62,7 +62,7 @@ Detailed speed history, LIVE use while driving, payments, DDD signature validati
 
 The strongest checked-in physical proof covers **Continental VDO DTCO 4.1a / GEN2 V2, Android Chrome, Driver Card Slot 1**. See the [App V2 field proof](docs/field-evidence/2026-09-19-app-v2-card-field-proof.md).
 
-The owner has also reported successful DTCO 4.1 reads; current landing copy mentions 4.1 / 4.1a. An individual successful run is not certification of every firmware, phone or card. Other models, Stoneridge and iPhone/Safari remain unconfirmed for this path. New claims need recorded model/firmware/browser/build evidence.
+The owner has also reported successful DTCO 4.0 and 4.1 reads and the same pairing menu on both. Current landing copy mentions 4.0 / 4.1 / 4.1a. An individual successful run is not certification of every firmware, phone or card. Other models, Stoneridge and iPhone/Safari remain unconfirmed for this path. New claims need recorded model/firmware/browser/build evidence.
 
 One complete sample contained **269 submessages, 67,295 bytes and 61 TLV objects**. These are sample values, not mandatory counts for every card. Transfer completion, parser acceptance, independently checked accuracy and cryptographic authenticity are separate checks.
 
@@ -157,6 +157,7 @@ Use the existing **Cloudflare production deploy** workflow with the full reviewe
 
 | Release | Update date | Changes |
 | --- | --- | --- |
+| 2026.12.28-beta.3 | 2026-12-28 | Landing page: English step-by-step video of the first connection, from inserting the card to viewing a day, above the written steps in all seven languages. Compatibility text and the pairing guide now name DTCO 4.0 beside 4.1 / 4.1a, as confirmed by the owner. The guide now says how to leave the tachograph menu after ITS and which DRIVER 1 entry to pick. The video loads only when played. App, card parser and Golden 0.32c unchanged. |
 | 2026.12.27-beta.5 | 2026-12-27 | Diagnostics describe only the read itself. Phone model, Android and browser version, battery, network and day counts are no longer collected, and one question in 7 languages is asked before the first read: without "Turn on" no report is stored or sent, not even the basic one. Reports add the last Bluetooth steps before a stop, the pace of the last packets and failed writes; tachograph type is part of every report. Page opens are counted by the server per day and country, without a visit ID, language or traffic source from the phone (D1 migration 0009). Golden 0.32c unchanged. |
 | 2026.12.27-beta.4 | 2026-12-27 | Shows the rest of the driver card: vehicles, start and end of work, ferry/train and OUT, events, faults, controls, GPS places, border crossings and loading, per day and as full lists. A damaged list is named without hiding the days. "Open DDD" shows a previously saved driver card file without a tachograph, from page memory only and without replacing the saved card. Break screening and golden 0.32c unchanged. |
 | 2026.12.27-beta.3 | 2026-12-27 | Card screen can save the original DDD from the card, byte for byte as received, right after a fully successful read. The file stays in page memory only: it is not uploaded, put into telemetry or stored by the app, and is unavailable after a failed or cancelled read and for a restored overview. Golden 0.32c unchanged. |
