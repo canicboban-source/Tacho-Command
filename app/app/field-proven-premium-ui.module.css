@@ -117,3 +117,9 @@
 .content .firstConnectionActions button { background:#a3f3ce; color:#0c281b; border-color:#a3f3ce; }
 .firstConnectionActions a { display:inline-flex; align-items:center; min-height:46px; }
 @media(min-width:700px) { .metricsGrid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+.fileButton { display:block; min-height:46px; padding:12px 16px; border:1px solid #334c5c; border-radius:12px; background:#172a38; color:#eaf3f7; text-align:center; font-weight:650; cursor:pointer; }
+.fileButton[data-disabled] { opacity:.45; cursor:default; }
+.fileButton:focus-within { outline:2px solid #a3f3ce; outline-offset:2px; }
+.fileButton input { position:absolute; width:1px; height:1px; opacity:0; }
+.daySequencePanel summary { cursor:pointer; min-height:28px; font-weight:650; }
+.daySequencePanel h3 { margin:0; font-size:15px; }

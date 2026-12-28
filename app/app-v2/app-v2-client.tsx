@@ -23,6 +23,7 @@ import { runAppV2LiveAttemptWithTelemetry } from "../../lib/app-v2-technical-tel
 import { createAppV2CardTelemetry } from "../../lib/app-v2-card-telemetry.js";
 import { runAppV2FieldLiveRead } from "../../lib/app-v2-field-live-adapter.js";
 import { phoneTimeZone, projectCardTimelineForPhone } from "../../lib/app-v2-phone-timeline.js";
+import { MAX_CARD_FILE_BYTES, readCardFile } from "../../lib/app-v2-card-file.js";
 import { calendarCardPeriod } from "../../lib/card-period.js";
 import { collectPhoneDetails, currentPhoneState, openBattery, type PhoneBattery, readExtendedDiagnosticsConsent, writeExtendedDiagnosticsConsent } from "../../lib/extended-diagnostics.js";
 import { removeConsentedDetailsFromQueue } from "../../lib/technical-telemetry-client.js";
@@ -112,6 +113,10 @@ export default function AppV2Client() {
   const readAbortRef = useRef<AbortController | null>(null);
   const [restoreState, setRestoreState] = useState<RestoreState>("checking");
   const [cardState, setCardState] = useState<Readonly<Record<string, unknown>> | null>(null);
+  // Original card file of the last successful read. Memory only, never stored.
+  const [originalPayload, setOriginalPayload] = useState<Uint8Array | null>(null);
+  // A DDD the driver opened from the phone. Shown instead of the saved card, never saved over it.
+  const [openedFile, setOpenedFile] = useState<ReturnType<typeof readCardFile>>(null);
   const [capturedAtIso, setCapturedAtIso] = useState<string | null>(null);
   const [liveRunState, setLiveRunState] = useState<LiveRunState>("idle");
   const [liveConnected, setLiveConnected] = useState(false);
@@ -313,7 +318,9 @@ export default function AppV2Client() {
   }; }, []);
 
   const zone = phoneTimeZone();
-  const projectedCard = useMemo(() => projectCardTimelineForPhone(cardState, zone, { now: new Date(clock) }), [cardState, zone, clock]);
+  const shownCard = openedFile?.card ?? cardState;
+  const cardVisible = Boolean(openedFile) || savedCardVisible;
+  const projectedCard = useMemo(() => projectCardTimelineForPhone(shownCard, zone, { now: new Date(clock) }), [shownCard, zone, clock]);
   const period = useMemo(() => calendarCardPeriod(projectedCard?.historyDays, { now: new Date(clock), timeZone: zone }), [projectedCard, clock, zone]);
   const state = useMemo(() => {
     const latestDiagnostics = liveSession.productLive ?? {};
@@ -329,7 +336,7 @@ export default function AppV2Client() {
             telemetryAcceptedCount:
               latestDiagnostics.telemetryAcceptedCount ?? stableLive.telemetryAcceptedCount,
           },
-      card: savedCardVisible && projectedCard ? { ...projectedCard, fortnightDrivingMinutes: period.minutes } : {},
+      card: cardVisible && projectedCard ? { ...projectedCard, fortnightDrivingMinutes: period.minutes } : {},
       profile: {
         continuousThresholdMinutes: 270,
         continuousWarningMinutes: 255,
@@ -337,9 +344,9 @@ export default function AppV2Client() {
       },
       localeLabel: locale.toUpperCase(),
     });
-  }, [savedCardVisible, projectedCard, period, clock, locale, lastLiveSnapshot, liveConnected, liveRunState, liveSession]);
+  }, [cardVisible, projectedCard, period, clock, locale, lastLiveSnapshot, liveConnected, liveRunState, liveSession]);
 
-  const restoredLabel = formatRestoreTime(capturedAtIso, locale);
+  const restoredLabel = formatRestoreTime(openedFile?.capturedAtIso ?? capturedAtIso, locale);
 
 
   const runLiveRead = async (showAllDevices = false) => {
@@ -416,7 +423,7 @@ export default function AppV2Client() {
     const current = () => mountedRef.current && generationRef.current === generation && !controller.signal.aborted;
     cardReadBusyRef.current = true;
     setCardHandoffPreparing(true);
-    setCardDiagnostic(null); setCardReadProgress(null);
+    setCardDiagnostic(null); setCardReadProgress(null); setOriginalPayload(null); setOpenedFile(null);
     stopSpeedGuard();
     let readingSession: ReturnType<typeof beginAppV2CardRead> | null = null;
     try {
@@ -469,6 +476,7 @@ export default function AppV2Client() {
       if ((result.status === "accepted" || result.status === "accepted_unsaved") && result.session?.currentCard) {
         setSavedCardVisible(true); setCardState(result.session.currentCard);
         setCapturedAtIso(result.session.capturedAtIso); setRestoreState("restored");
+        if (!controller.signal.aborted) setOriginalPayload(result.originalPayload);
       }
     } catch (error) {
       trackGa4(controller.signal.aborted ? "card_read_cancelled" : "card_read_error");
@@ -489,6 +497,15 @@ export default function AppV2Client() {
         if (controller.signal.aborted) setCardSession(previous => createAppV2CardSession({ ...previous, phase: "idle" }));
       }
     }
+  };
+
+  const openFile = async (file: File) => {
+    const generation = generationRef.current;
+    if (cardReadBusyRef.current || file.size > MAX_CARD_FILE_BYTES) return false;
+    const opened = readCardFile(await file.arrayBuffer().catch(() => new ArrayBuffer(0)));
+    if (!opened || !mountedRef.current || generationRef.current !== generation || cardReadBusyRef.current) return false;
+    setOpenedFile(opened);
+    return true;
   };
 
   const productPhase = cardSession.busy
@@ -514,8 +531,13 @@ export default function AppV2Client() {
         <FieldProvenPremiumUi
           state={state}
           controls={{
-            canonicalCard: savedCardVisible ? cardState : null,
-            persisted: cardSession.persisted,
+            canonicalCard: cardVisible ? shownCard : null,
+            fileOpened: Boolean(openedFile),
+            onOpenFile: openFile,
+            onCloseFile: () => setOpenedFile(null),
+            originalPayload: openedFile ? null : originalPayload,
+            capturedAtIso,
+            persisted: Boolean(openedFile) || cardSession.persisted,
             phase: productPhase,
             accessAllowed: true,
             restoreState,
@@ -531,14 +553,14 @@ export default function AppV2Client() {
             zone,
             periodLabel: period.start + " — " + period.end,
             periodComplete: period.complete,
-            savedAvailable: Boolean(cardState) && !savedCardVisible,
+            savedAvailable: Boolean(cardState) && !cardVisible,
             screenAwake,
-            accepted: cardSession.phase === "accepted",
+            accepted: !openedFile && cardSession.phase === "accepted",
             onShowSaved: () => setSavedCardVisible(true),
             onForget: () => {
               try { localStorage.removeItem(LAST_GOOD_CARD_SNAPSHOT_STORAGE_KEY); }
               catch { return; }
-              setCardState(null); setCapturedAtIso(null); setSavedCardVisible(false);
+              setCardState(null); setCapturedAtIso(null); setSavedCardVisible(false); setOriginalPayload(null);
               setCardSession(createAppV2CardSession()); setRestoreState("empty"); setCardReadProgress(null);
             },
             onCancel: () => { liveOpenAbortRef.current?.abort(); readAbortRef.current?.abort(); },
