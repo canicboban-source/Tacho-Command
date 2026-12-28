@@ -5,6 +5,12 @@ on:
     branches:
       - feature/app-v3-driver-instrument-20260920
   workflow_dispatch:
+    inputs:
+      access:
+        description: Free open beta, or the 3-day trial with a test purchase
+        type: choice
+        options: [open_beta, preview]
+        default: open_beta
 
 permissions:
   contents: read
@@ -35,6 +41,8 @@ jobs:
         run: npm ci
 
       - name: Build verified artifact
+        env:
+          TACHO_ACCESS_MODE: ${{ inputs.access }}
         run: npm run build
 
       - name: Isolate preview from production resources
@@ -58,3 +66,13 @@ jobs:
 
       - name: Deploy preview Worker
         run: npx wrangler deploy --config dist/server/wrangler.json
+
+      # Kept between deployments, so a running trial survives a new test version.
+      - name: Create the preview signing secret once
+        if: inputs.access == 'preview'
+        run: |
+          set -euo pipefail
+          npx wrangler secret list --config dist/server/wrangler.json > secrets.json
+          if ! grep -q ACCESS_SIGNING_SECRET secrets.json; then
+            openssl rand -hex 32 | npx wrangler secret put ACCESS_SIGNING_SECRET --config dist/server/wrangler.json
+          fi

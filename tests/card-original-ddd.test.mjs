@@ -124,7 +124,7 @@ test("the app keeps the original in page memory and drops it on a new read or de
   assert.equal(client.match(/setOriginalPayload\(null\)/g).length, 2);
   assert.equal(client.match(/setOriginalPayload\(result\.originalPayload\)/g).length, 1);
   assert.match(client, /if \(!controller\.signal\.aborted\) setOriginalPayload/);
-  assert.match(ui, /disabled=\{busy \|\| !c\.originalPayload\}/);
+  assert.match(ui, /disabled=\{busy \|\| !c\.originalPayload \|\| !filesAllowed\}/);
   const saver = await readFile(new URL("../lib/card-original-ddd.js", import.meta.url), "utf8");
   assert.doesNotMatch(client + saver, /(localStorage|sessionStorage|indexedDB|fetch|sendBeacon)[^\n]*originalPayload/i);
   assert.doesNotMatch(saver, /localStorage|sessionStorage|indexedDB|fetch\(|sendBeacon/i);
