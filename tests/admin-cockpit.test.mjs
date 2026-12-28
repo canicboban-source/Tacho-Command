@@ -20,7 +20,8 @@ test("admin surface is noindex and does not render sensitive product data", () =
 test("admin API requires signed session before reading aggregate D1 data", () => {
   assert.match(overview, /verifyAdminSessionToken/);
   assert.match(overview, /status:\s*configured \? "unauthorized" : "unavailable"/);
-  assert.match(overview, /COUNT\(DISTINCT visit_id\) AS sessions/);
+  assert.match(overview, /PAGE_OPENS_SQL/);
+  assert.doesNotMatch(overview, /visit_id/);
   assert.match(overview, /COUNT\(DISTINCT COALESCE\(attempt_code, session_id\)\) AS attempts/);
   assert.doesNotMatch(overview, /SELECT \*/);
 });
@@ -31,7 +32,7 @@ test("admin overview exposes anonymous support-code diagnostics without identity
   assert.match(overview, /attempt_code, event, phase, outcome, error_code, packet_count, byte_count/);
   assert.match(overview, /parseTechnicalDetails\(row\.details\)/);
   assert.doesNotMatch(overview, /driver_name|card_number|registration|latitude|longitude|raw_bytes/i);
-  assert.match(overview, /productRetentionDays:\s*90/);
+  assert.match(overview, /openRetentionDays: PAGE_OPEN_RETENTION_DAYS/);
   assert.match(overview, /technicalRetentionDays:\s*60/);
 });
 
