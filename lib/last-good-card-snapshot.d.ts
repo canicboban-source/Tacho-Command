@@ -1,3 +1,5 @@
+import type { CardRecords } from "./card-records.js";
+
 export declare const LAST_GOOD_CARD_SNAPSHOT_SCHEMA: "tc-card-snapshot-v1";
 export declare const LAST_GOOD_CARD_SNAPSHOT_STORAGE_KEY: "tachocommand.last-good-card-snapshot.v1";
 export declare const LAST_GOOD_CARD_SNAPSHOT_MAX_DAYS: 10000;
@@ -38,6 +40,8 @@ export type LastGoodCardState = Readonly<{
   historyRangeEndIso: string | null;
   historyUnreadableDates?: readonly string[];
   historyRecordsLost?: true;
+  /** Missing in overviews saved before 2026.12.27-beta.4. */
+  cardRecords?: CardRecords;
   attentionTitle: string | null;
   attentionBody: string | null;
   slotLabel: string | null;

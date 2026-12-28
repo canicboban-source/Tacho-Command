@@ -27,4 +27,5 @@ export declare function runBrowserAppV2GoldenCardRead(input?: Readonly<{
   cardTelemetryStatus: string;
   cardTelemetryAcceptedCount: number | null;
   transportCompleted: boolean;
+  originalPayload: Uint8Array | null;
 }>>;

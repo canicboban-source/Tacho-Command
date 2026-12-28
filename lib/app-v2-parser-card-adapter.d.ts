@@ -1,3 +1,5 @@
+import type { CardRecords } from "./card-records.js";
+
 export type AppV2ParserCardSegment = Readonly<{
   activity?: "rest" | "availability" | "work" | "driving" | "drive";
   kind?: "rest" | "availability" | "work" | "driving" | "drive";
@@ -26,4 +28,5 @@ export declare function normalizeParserCardResult(input?: Readonly<{
   days?: readonly AppV2ParserCardDay[];
   unreadableDates?: readonly string[];
   recordsLost?: boolean;
+  records?: CardRecords;
 }>, options?: Readonly<{ capturedAtIso?: string }>): Readonly<Record<string, unknown>> | null;

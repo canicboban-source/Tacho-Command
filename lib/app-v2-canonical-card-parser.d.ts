@@ -1,3 +1,5 @@
+import type { CardRecords } from "./card-records.js";
+
 export type AppV2CanonicalCardSegment = Readonly<{
   activity: "rest" | "availability" | "work" | "driving";
   startMinute: number;
@@ -22,6 +24,8 @@ export type AppV2CanonicalCardParseResult = Readonly<{
   unreadableDates: readonly string[];
   /** Part of a list was damaged so its dates are not known. */
   recordsLost: boolean;
+  /** Vehicles, places and the other lists on the card. */
+  records: CardRecords;
 }>;
 
 export declare function parseAppV2CardPayload(
