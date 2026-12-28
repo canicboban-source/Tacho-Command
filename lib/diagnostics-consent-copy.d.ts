@@ -1,0 +1,1 @@
+export declare const diagnosticsConsentCopy: Readonly<Record<"sr" | "en" | "de" | "ru" | "bg" | "ro" | "hu", Readonly<Record<"title" | "body" | "yes" | "no" | "privacy" | "on" | "off" | "turnOff" | "notSaved", string>>>>;

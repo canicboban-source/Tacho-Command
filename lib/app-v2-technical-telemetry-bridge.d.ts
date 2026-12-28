@@ -22,6 +22,5 @@ export declare function runAppV2LiveAttemptWithTelemetry(input?: Readonly<{
     accepted: number;
   }>>;
   now?: () => Date;
-  extendedDetails?: () => Readonly<Record<string, unknown>> | null;
   clock?: () => number;
 }>): Promise<AppV2LiveAttemptWithTelemetryResult>;

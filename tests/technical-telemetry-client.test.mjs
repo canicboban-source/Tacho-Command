@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
+import { DIAGNOSTICS_CONSENT_KEY } from "../lib/diagnostics-consent.js";
 import { postTechnicalTelemetry, flushQueuedTechnicalTelemetry } from "../lib/technical-telemetry-client.js";
 
 const sessionId = "123e4567-e89b-42d3-a456-426614174000";
@@ -19,6 +20,7 @@ test("client transport sanitizes before sending and never forwards extra fields"
   const result = await postTechnicalTelemetry(
     [{ ...validEvent, driverName: "secret", rawBytes: [1, 2], actualValue: 999 }],
     {
+      consent: "granted",
       fetchImpl: async (_url, init) => {
         posted = JSON.parse(init.body);
         return { status: 202, json: async () => ({ status: "accepted", accepted: 1 }) };
@@ -36,6 +38,7 @@ test("client transport sanitizes before sending and never forwards extra fields"
 
 test("client transport reports storage unavailable without throwing", async () => {
   const result = await postTechnicalTelemetry([validEvent], {
+    consent: "granted",
     fetchImpl: async () => ({
       status: 503,
       json: async () => ({ status: "storage_unavailable" }),
@@ -46,6 +49,7 @@ test("client transport reports storage unavailable without throwing", async () =
 
 test("client transport reports network failure without throwing", async () => {
   const result = await postTechnicalTelemetry([validEvent], {
+    consent: "granted",
     fetchImpl: async () => {
       throw new Error("offline");
     },
@@ -56,6 +60,7 @@ test("client transport reports network failure without throwing", async () => {
 test("client transport refuses an empty invalid batch without any fetch", async () => {
   let called = false;
   const result = await postTechnicalTelemetry([{ event: "did_read" }], {
+    consent: "granted",
     fetchImpl: async () => {
       called = true;
       throw new Error("should not run");
@@ -66,7 +71,7 @@ test("client transport refuses an empty invalid batch without any fetch", async 
 });
 
 test("offline terminal report is sanitized, retained and delivered on reconnection", async () => {
- const entries=new Map();
+ const entries=new Map([[DIAGNOSTICS_CONSENT_KEY,"granted"]]);
  const storage={getItem:key=>entries.get(key)??null,setItem:(key,value)=>entries.set(key,value)};
  const failed={...validEvent,event:"card_transfer_error",phase:"card_transfer",outcome:"error",attemptCode:"TC-ABCDEF",packetCount:135,errorCode:"packet_idle_timeout",driverName:"secret"};
  await postTechnicalTelemetry([failed],{storage,fetchImpl:async()=>{throw new Error("offline");}});
@@ -76,5 +81,5 @@ test("offline terminal report is sanitized, retained and delivered on reconnecti
  assert.equal(count,1);
  assert.equal(sent.events[0].packetCount,135);
  assert.equal(sent.events[0].errorCode,"packet_idle_timeout");
- assert.equal(JSON.parse([...entries.values()][0]).length,0);
+ assert.equal(JSON.parse(entries.get("tachocommand.technical-telemetry-pending.v1")).length,0);
 });

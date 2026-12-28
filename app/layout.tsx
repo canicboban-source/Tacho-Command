@@ -3,7 +3,6 @@ import "./globals.css";
 import "./landing-oled.css";
 import AnalyticsConsent from "./analytics-consent";
 import ServiceWorkerRegister from "./service-worker-register";
-import ProductAnalyticsObserver from "./product-analytics-observer";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://tachocommand.com"),
@@ -45,7 +44,6 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       </head>
       <body>
         <ServiceWorkerRegister />
-        <ProductAnalyticsObserver />
         {children}
         <AnalyticsConsent />
       </body>
