@@ -1,6 +1,6 @@
 {
   "name": "tachocommand",
-  "version": "2026.12.28-beta.5",
+  "version": "2026.12.28-beta.6",
   "private": true,
   "engines": {
     "node": ">=22.13.0"
