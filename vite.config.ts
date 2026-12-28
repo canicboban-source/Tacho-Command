@@ -36,6 +36,11 @@ const localBindingConfig = {
     : [],
 };
 
+// Production never sets this, so it stays the open beta. Only the isolated preview workflow uses "preview".
+const accessMode = process.env.TACHO_ACCESS_MODE || "open_beta";
+if (!["open_beta", "preview"].includes(accessMode)) throw new Error("Unknown TACHO_ACCESS_MODE: " + accessMode);
+if (accessMode === "preview" && useIndependentCloudflareHosting) throw new Error("The access preview must not be built for production hosting");
+
 export default defineConfig(async () => {
   // Keep Wrangler and Miniflare state project-local. These are non-secret tool
   // settings; application environment belongs in ignored `.env*` files.
@@ -47,7 +52,7 @@ export default defineConfig(async () => {
   const { cloudflare } = await import("@cloudflare/vite-plugin");
 
   return {
-    define: { __TACHO_BUILD_SHA__: JSON.stringify(execFileSync("git", ["rev-parse", "--short=12", "HEAD"], { encoding: "utf8" }).trim()) },
+    define: { __TACHO_BUILD_SHA__: JSON.stringify(execFileSync("git", ["rev-parse", "--short=12", "HEAD"], { encoding: "utf8" }).trim()), __TACHO_ACCESS_MODE__: JSON.stringify(accessMode) },
     server: {
       host: "0.0.0.0",
       allowedHosts: ["terminal.local"],

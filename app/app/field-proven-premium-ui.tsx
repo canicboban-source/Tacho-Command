@@ -15,7 +15,8 @@ import { cardOriginalDddCopy, saveOriginalDdd } from "../../lib/card-original-dd
 import { cardReviewCopy } from "../../lib/card-review-copy.js";
 import { liveGuidance, guidanceFor } from "../../lib/live-guidance.js";
 import { classifyLiveError } from "../../lib/live-error.js";
-import { useSyncExternalStore, useState } from "react";
+import { type ReactNode, useSyncExternalStore, useState } from "react";
+import { accessCopy } from "../../lib/access-copy.js";
 import styles from "./field-proven-premium-ui.module.css";
 import type {
   FieldProvenProductState,
@@ -60,6 +61,11 @@ type ProductControls = {
   cardDiagnostic?: CardTransportDiagnostic | null;
   diagnosticsEnabled?: boolean;
   accessAllowed?: boolean;
+  /** false: the driver may view the card, but not save, export or open files. */
+  filesAllowed?: boolean;
+  onShowOffer?: () => void;
+  /** Replaces the whole content. The saved card can still be deleted. */
+  wall?: ReactNode;
   cardAttemptCode: string | null;
   versionLine: string;
   locale: Locale;
@@ -153,7 +159,8 @@ export default function FieldProvenPremiumUi({
     c.phase === "card-preparing" ||
     c.phase === "connecting";
   // No accept filter: Android often greys out .ddd because it does not know the extension.
-  const openFileButton = c.onOpenFile && <>
+  const filesAllowed = c.filesAllowed !== false;
+  const openFileButton = filesAllowed && c.onOpenFile && <>
     <label className={styles.fileButton} data-disabled={busy || undefined}>
       {dddCopy.open}
       <input type="file" disabled={busy} onChange={async (event) => {
@@ -168,6 +175,14 @@ export default function FieldProvenPremiumUi({
     {fileRejected && <p role="alert">{dddCopy.invalid}</p>}
     <p>{dddCopy.openNote}</p>
   </>;
+  const removeButton = <button
+    disabled={busy || c.fileOpened || (!state.cardReadComplete && !c.savedAvailable)}
+    onClick={() => {
+      if (window.confirm(t.confirm)) c.onForget();
+    }}
+  >
+    {t.remove}
+  </button>;
   const activity = {
     DRIVING: t.drive,
     WORK: t.work,
@@ -232,7 +247,8 @@ export default function FieldProvenPremiumUi({
         </label>
       </header>
       <main className={styles.content}>
-        {c.persisted === false && <p role="alert">{unsavedCopy}</p>}
+        {c.wall ? <div className={styles.screen}>{c.wall}{removeButton}</div> : <>
+        {c.persisted === false && <p role="alert">{filesAllowed ? unsavedCopy : unsavedTitle}</p>}
         <div className={styles.screenTopline} role="status" aria-live="polite">
           <strong>{status}</strong>
         </div>
@@ -247,7 +263,7 @@ export default function FieldProvenPremiumUi({
         </section>}
         {c.savedAvailable && (
           <section className={styles.emptyPanel}>
-            <p>{c.persisted === false ? unsavedCopy : t.savedNote}</p>
+            <p>{c.persisted === false ? (filesAllowed ? unsavedCopy : unsavedTitle) : t.savedNote}</p>
             <button disabled={busy} onClick={c.onShowSaved}>
               {t.showSaved}
             </button>
@@ -498,7 +514,7 @@ export default function FieldProvenPremiumUi({
         {tab === "card" && (
           <div className={styles.screen}>
             <h1>{t.card}</h1>
-            {!c.fileOpened && <p>{c.persisted === false ? unsavedCopy : t.savedNote}</p>}
+            {!c.fileOpened && <p>{c.persisted === false ? (filesAllowed ? unsavedCopy : unsavedTitle) : t.savedNote}</p>}
             <div className={styles.statusGrid}>
               <section>
                 {t.driver}
@@ -524,34 +540,32 @@ export default function FieldProvenPremiumUi({
             </p>
             {c.canonicalCard && <CardRecords records={cardRecords} zone={c.zone} locale={c.locale} />}
             <button
-              disabled={busy || !state.cardReadComplete}
+              disabled={busy || !filesAllowed || !state.cardReadComplete}
               onClick={() => exportCsv(c)}
             >
               {t.csv}
             </button>
             <p>{t.exportNote}</p>
             {!c.fileOpened && <><button
-              disabled={busy || !c.originalPayload}
+              disabled={busy || !c.originalPayload || !filesAllowed}
               onClick={() => saveOriginalDdd(c.originalPayload, c.capturedAtIso)}
             >
               {dddCopy.save}
             </button>
-            <p>{c.originalPayload ? dddCopy.ready : dddCopy.missing}</p></>}
+            {filesAllowed && <p>{c.originalPayload ? dddCopy.ready : dddCopy.missing}</p>}</>}
+            {!filesAllowed && <>
+              <p>{accessCopy[c.locale].files}</p>
+              <button onClick={c.onShowOffer}>{accessCopy[c.locale].see}</button>
+            </>}
             {openFileButton}
-            <button
-              disabled={busy || c.fileOpened || (!state.cardReadComplete && !c.savedAvailable)}
-              onClick={() => {
-                if (window.confirm(t.confirm)) c.onForget();
-              }}
-            >
-              {t.remove}
-            </button>
+            {removeButton}
             <p className={styles.versionLine}>{c.versionLine}</p>
           </div>
         )}
         </>}
+        </>}
       </main>
-      <nav className={styles.bottomNav} aria-label={t.tabs[0]}>
+      {!c.wall && <nav className={styles.bottomNav} aria-label={t.tabs[0]}>
         {(
           ["live", "periods", "history", "attention", "card"] as ProductTab[]
         ).map((id, i) => (
@@ -567,7 +581,7 @@ export default function FieldProvenPremiumUi({
             <span className={styles.navIcon} aria-hidden="true">{["◴", "▥", "≡", "!", "▤"][i]}</span><small>{t.tabs[i]}</small>
           </button>
         ))}
-      </nav>
+      </nav>}
     </div>
   );
 }

@@ -26,7 +26,10 @@ import { phoneTimeZone, projectCardTimelineForPhone } from "../../lib/app-v2-pho
 import { MAX_CARD_FILE_BYTES, readCardFile } from "../../lib/app-v2-card-file.js";
 import { calendarCardPeriod } from "../../lib/card-period.js";
 import { readDiagnosticsConsent } from "../../lib/diagnostics-consent.js";
+import { accessAt, accessRules } from "../../lib/access-rules.js";
+import { AccessNotice, AccessWall } from "./access-notice";
 import DiagnosticsQuestion from "./diagnostics-question";
+import { type AccessAction, useAccess } from "./use-access";
 import styles from "./app-v2.module.css";
 
 type RestoreState = "checking" | "restored" | "empty" | "invalid";
@@ -104,6 +107,11 @@ export default function AppV2Client() {
   const [locale, setLocale] = useState<AppLocale>("en");
   const [savedCardVisible, setSavedCardVisible] = useState(false);
   const [clock, setClock] = useState(() => Date.now());
+  const { access: storedAccess, act: requestAccess, refresh: refreshAccess } = useAccess();
+  const access = accessAt(storedAccess, clock);
+  const allowed = accessRules(access.status);
+  const [offerOpen, setOfferOpen] = useState(false);
+  const trialRequestedRef = useRef(false);
   const [screenAwake, setScreenAwake] = useState(false);
   const liveOpenAbortRef = useRef<AbortController | null>(null);
   const generationRef = useRef(0);
@@ -290,6 +298,26 @@ export default function AppV2Client() {
     liveTransportRef.current = null;
   }; }, []);
 
+  // The trial starts with the first card the driver really sees, never with opening the app.
+  const cardShown = savedCardVisible && Boolean(cardState);
+  useEffect(() => {
+    if (access.status !== "not_started") { trialRequestedRef.current = false; return; }
+    if (!cardShown || trialRequestedRef.current) return;
+    trialRequestedRef.current = true;
+    void requestAccess("start");
+  }, [access.status, cardShown, requestAccess]);
+
+  // Without access the link to the tachograph is not kept open; a running read is not interrupted.
+  useEffect(() => {
+    if (!allowed.use && liveConnected && !cardReadBusyRef.current) void closePersistentLive();
+  });
+
+  const actOnAccess = (action: AccessAction) => {
+    // Starting over in the preview also hides the card, otherwise the trial would start again at once.
+    if (action === "test_reset") { setSavedCardVisible(false); setOpenedFile(null); }
+    return requestAccess(action);
+  };
+
   const zone = phoneTimeZone();
   const shownCard = openedFile?.card ?? cardState;
   const cardVisible = Boolean(openedFile) || savedCardVisible;
@@ -323,6 +351,7 @@ export default function AppV2Client() {
 
 
   const runLiveRead = async (showAllDevices = false) => {
+    if (!allowed.use) return;
     if (liveOpeningRef.current || cardSession.busy || cardReadBusyRef.current) return;
     liveOpeningRef.current = true;
     const generation = ++generationRef.current;
@@ -375,6 +404,7 @@ export default function AppV2Client() {
   const showSupportCode = (code: string | null) => setCardAttemptCode(readDiagnosticsConsent() === "granted" ? code : null);
 
   const runCardRead = async () => {
+    if (!allowed.use) return;
     if (cardSession.busy || cardReadBusyRef.current || liveOpeningRef.current) return;
     trackGa4("card_read_start");
     const transport = liveTransportRef.current;
@@ -476,7 +506,7 @@ export default function AppV2Client() {
 
   const openFile = async (file: File) => {
     const generation = generationRef.current;
-    if (cardReadBusyRef.current || file.size > MAX_CARD_FILE_BYTES) return false;
+    if (!allowed.files || cardReadBusyRef.current || file.size > MAX_CARD_FILE_BYTES) return false;
     const opened = readCardFile(await file.arrayBuffer().catch(() => new ArrayBuffer(0)));
     if (!opened || !mountedRef.current || generationRef.current !== generation || cardReadBusyRef.current) return false;
     setOpenedFile(opened);
@@ -500,7 +530,8 @@ export default function AppV2Client() {
 
   return (
     <div className={styles.stage}>
-      <aside className={styles.betaNotice} lang={locale} aria-label={openBetaCopy[locale].title}><details><summary>{openBetaCopy[locale].title}</summary><p>{openBetaCopy[locale].intro}</p></details></aside>
+      {access.status === "open_beta" ? <aside className={styles.betaNotice} lang={locale} aria-label={openBetaCopy[locale].title}><details><summary>{openBetaCopy[locale].title}</summary><p>{openBetaCopy[locale].intro}</p></details></aside>
+        : <AccessNotice access={access} now={clock} locale={locale} open={offerOpen} onToggle={setOfferOpen} act={actOnAccess} />}
       <DiagnosticsQuestion locale={locale} />
       <section className={styles.instrumentFrame} aria-label="TachoCommand premium instrument">
         <FieldProvenPremiumUi
@@ -514,7 +545,12 @@ export default function AppV2Client() {
             capturedAtIso,
             persisted: Boolean(openedFile) || cardSession.persisted,
             phase: productPhase,
-            accessAllowed: true,
+            accessAllowed: allowed.use,
+            filesAllowed: allowed.files,
+            onShowOffer: () => { setOfferOpen(true); document.getElementById("access")?.scrollIntoView({ block: "start" }); },
+            // A read that is already running is allowed to finish and save.
+            wall: allowed.use || cardSession.busy || cardHandoffPreparing ? null
+              : <AccessWall access={access} locale={locale} act={actOnAccess} onRetry={() => { void refreshAccess(); }} />,
             restoreState,
             restoredLabel,
             errorText: visibleErrorText,
